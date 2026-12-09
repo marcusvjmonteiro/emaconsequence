@@ -33,7 +33,8 @@ Columns of \code{table}:
     \code{near_ceiling} is \code{ceiling_p > 0.9} (a reporting convention, fixed in the specification);
 \item \code{load}: post hoc load index alpha * kappa / (delta * mean gap); never used to choose a schedule;
 \item \code{inside_validated_box}: whether the point lies inside the parameter box of the analytic validation;
-\item \code{probe_outside_share}: share of event-triggered prompts falling outside the waking window.
+\item \code{probe_outside_share}: share of event-triggered prompts falling outside the waking window;
+\item \code{extrapolation}: TRUE outside the validated box or for a schedule type without evidence.
 }
 }
 \examples{

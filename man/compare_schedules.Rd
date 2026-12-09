@@ -25,7 +25,9 @@ regular prompts.
 
 }
 \value{
-An object of class \code{ema_comparison} with data frames \code{table} (one row per schedule and point) and
+An object of class \code{ema_comparison} with data frames \code{table} (one row per schedule and point; SEs of
+  alpha, log delta and the half-life in hours by the delta method, the alpha-log delta correlation, W, CV,
+  relative SE of alpha with a bootstrap interval, load index and the \code{extrapolation} flag) and
   \code{robust} (worst-case relative SE of alpha per schedule over the grid), and the robust choice.
 }
 \details{

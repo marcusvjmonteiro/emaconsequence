@@ -12,7 +12,7 @@ V1b, its Python oracle `analitico/fim_m3.py`. No Study 2 output or shard branch 
 |---|---|---|
 | V1a | `tests/testthat/test-v1a-frozen-identity.R` | PASS: 5 vendored files match the sha256 of tag `study2-v1` (and the source files byte for byte when `EMACONSEQUENCE_SOURCE_REPO` is set) |
 | V1b | `tests/testthat/test-v1b-information.R`, fixtures from `make_fixtures_v1b.py` | PASS: information and score equal the Python oracle within 1e-10 on 75 history-point pairs |
-| V1c | `run_validation.R` → `results/V1c.csv` | PASS: max relative difference 0.54% (SE alpha), 0.52% (SE log delta); max abs difference 0.003 (correlation); calibrated T = 61 for both probe schemes, as in the source |
+| V1c | `run_validation.R` → `results/V1c.csv` | PASS: max relative difference 0.57% (SE alpha), 0.61% (SE log delta); max abs difference 0.003 (correlation); calibrated T: eventcont 61 (source 61), twolag 60 (source 61; C15 also used 60): Monte Carlo noise at the boundary of the "smallest T" rule |
 | V1d | `V1d_selection.R` (cells drawn first) → `run_validation.R` → `results/V1d.csv` | PASS: primary contrast (random vs fixed) covered in 9 of 9 cells, sign agrees in 9 of 9 |
 | V1e | `run_validation.R` → `results/V1e.csv` | PASS: max abs difference 0.005 in predicted Spearman |
 | V2 | `tests/testthat/test-v2-elicitation.R` | PASS: exact round trip; counts, windows, one prompt per stratum, gap means and thinning within 3 MCSE |
@@ -30,10 +30,10 @@ V1b, its Python oracle `analitico/fim_m3.py`. No Study 2 output or shard branch 
 
 ## What the secondary V1d misses mean
 
-3 of 27 secondary intervals miss the C13g value (cells 64 and 4 for eventcont, 43 for twolag), all by less
-than 0.006 in the ratio and with the sign right. The planner's interval is a bootstrap over the planner's own
+2 of 27 secondary intervals miss the C13g value (see `results/V1d.csv`), each by less than 0.01 in the ratio
+and with the sign right. (A first run, before the budget calibration was sped up, missed 3 of 27.) The planner's interval is a bootstrap over the planner's own
 histories; it ignores the Monte Carlo error of the C13g estimate, so it is too narrow for this comparison by
-construction. 3 of 27 is what that predicts. No change was made.
+construction. 2 or 3 of 27 is what that predicts. No change was made.
 
 ## Number of simulated histories (E2, section 5.2 of the specification)
 
@@ -45,8 +45,10 @@ carry it.
 
 ## Speed
 
-A realistic comparison (3 day schedules, 9 grid points, 400 histories, 200 bootstrap resamples) takes about
-30 s on 2 cores; the design check, 8 s. Target was under 5 min.
+Specification target (section 5.3): layers 1 + 2 for 4 schedules over a 3x3x3x3 box (81 points) at default
+settings in under 5 minutes. Measured in the build container (2 cores): design check 77 s + comparison 180 s =
+4.3 min. Before the budget calibration was rewritten (one pass at the full schedule, then unit steps, instead
+of a binary search) the comparison alone extrapolated to about 6 minutes.
 
 ## Known environment note
 

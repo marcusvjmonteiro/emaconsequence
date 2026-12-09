@@ -66,7 +66,8 @@
 #'     `near_ceiling` is `ceiling_p > 0.9` (a reporting convention, fixed in the specification);
 #'   * `load`: post hoc load index alpha * kappa / (delta * mean gap); never used to choose a schedule;
 #'   * `inside_validated_box`: whether the point lies inside the parameter box of the analytic validation;
-#'   * `probe_outside_share`: share of event-triggered prompts falling outside the waking window.
+#'   * `probe_outside_share`: share of event-triggered prompts falling outside the waking window;
+#'   * `extrapolation`: TRUE outside the validated box or for a schedule type without evidence.
 #' @examples
 #' \donttest{
 #' p <- m3_elicit(p0 = 0.38, p1 = 0.62, half_life = 1.4, kappa = 0.7)
@@ -92,7 +93,8 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
         single_lag = is.finite(ei$cv) && ei$cv < 1e-8,
         ceiling_p = ei$ceiling_p, near_ceiling = is.finite(ei$ceiling_p) && ei$ceiling_p > 0.9,
         load = reg$load[i], delta_dt = reg$delta_dt[i], inside_validated_box = reg$inside_validated_box[i],
-        probe_outside_share = ei$probe_outside_share, evidence = .evidence(s), stringsAsFactors = FALSE)
+        probe_outside_share = ei$probe_outside_share, evidence = .evidence(s),
+        extrapolation = !reg$inside_validated_box[i] || grepl("^no evidence", .evidence(s)), stringsAsFactors = FALSE)
     }
   }
   structure(list(table = do.call(rbind, rows), grid = grid, params = params, schedules = schedules,
@@ -112,7 +114,9 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
 #' @param match `"answered"` (equal expected answered prompts, the rule of the source study: schedules with
 #'   event-triggered prompts get fewer regular prompts) or `"regular"` (the probe is extra burden).
 #' @param n_boot Bootstrap resamples of histories for the intervals of the relative SE.
-#' @return An object of class `ema_comparison` with data frames `table` (one row per schedule and point) and
+#' @return An object of class `ema_comparison` with data frames `table` (one row per schedule and point; SEs of
+#'   alpha, log delta and the half-life in hours by the delta method, the alpha-log delta correlation, W, CV,
+#'   relative SE of alpha with a bootstrap interval, load index and the `extrapolation` flag) and
 #'   `robust` (worst-case relative SE of alpha per schedule over the grid), and the robust choice.
 #' @details The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that
 #'   point), over all grid points, is smallest (minimax relative loss). It is reported with the full table
@@ -143,7 +147,8 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
     # budget: expected answered prompts of the reference schedule without probes
     sref <- schedules[[reference]]
     budget <- if (is.null(sref$probe_lag)) n_regular(sref) * sref$opportunity else
-      .expected_info(sref, pt, 100)$signals
+      mean(vapply(seq_len(200), function(h) nrow(simulate_history(sref, pt$beta, pt$alpha, pt$delta, pt$kappa)),
+                  numeric(1)))
     for (nm in names(schedules)) {
       s <- schedules[[nm]]
       n_reg <- if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
@@ -162,11 +167,16 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
         prompts = ei$signals, probes = ei$probes, consequences = ei$consequences,
         se_alpha = sc[["se_alpha"]], se_logdelta = sc[["se_logdelta"]],
         halflife_factor = exp(sc[["se_logdelta"]]), cor_alpha_logdelta = sc[["cor"]],
+        se_halflife = log(2) / pt$delta * sc[["se_logdelta"]],
         W = ei$W, CV = ei$cv, se_alpha_mcse = stats::sd(bs), evidence = .evidence(s),
         stringsAsFactors = FALSE)
     }
   }
   tab <- do.call(rbind, rows)
+  reg <- .region_flags(grid, schedules[[reference]])
+  tab$load <- reg$load[match(tab$point, grid$point)]
+  tab$inside_validated_box <- reg$inside_validated_box[match(tab$point, grid$point)]
+  tab$extrapolation <- !tab$inside_validated_box | grepl("^no evidence", tab$evidence)
   # relative SE against the reference, with percentile bootstrap intervals (independent histories)
   tab$rel_se_alpha <- tab$rel_lo <- tab$rel_hi <- NA_real_
   for (i in seq_len(nrow(grid))) {

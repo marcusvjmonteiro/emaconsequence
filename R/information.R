@@ -118,15 +118,21 @@ person_info <- function(time, y, mark, beta, alpha, delta) {
 }
 
 # Number of scheduled regular prompts whose expected answered prompts (regular + probes) reach `target`.
-# Same rule as calibrate_T of the source study: the smallest n_reg with mean signals >= target.
+# Same rule as calibrate_T of the source study: the smallest n_reg with mean signals >= target. Without probes
+# the expectation is n_reg * opportunity exactly. With probes: one simulated pass at the full schedule gives the
+# ratio signals / n_reg, the search starts from the implied value and steps by one prompt.
 .calibrate_n_reg <- function(schedule, pt, target, n_hist = 200) {
   n_full <- n_regular(schedule)
-  if (is.null(schedule$probe_lag) && schedule$opportunity == 1) return(min(n_full, ceiling(target)))
+  if (is.null(schedule$probe_lag)) return(min(n_full, ceiling(target / schedule$opportunity - 1e-9)))
   mean_sig <- function(n) mean(vapply(seq_len(n_hist), function(i)
     nrow(simulate_history(schedule, pt$beta, pt$alpha, pt$delta, pt$kappa, n)), numeric(1)))
-  hi <- n_full
-  if (mean_sig(hi) < target) return(hi)
-  lo <- max(1L, floor(target * schedule$opportunity / 3))
-  while (hi - lo > 1) { mid <- (lo + hi) %/% 2; if (mean_sig(mid) >= target) hi <- mid else lo <- mid }
-  hi
+  m_full <- mean_sig(n_full)
+  if (m_full < target) return(n_full)
+  n <- min(n_full, max(1L, as.integer(round(n_full * target / m_full))))
+  if (mean_sig(n) >= target) {
+    while (n > 1L && mean_sig(n - 1L) >= target) n <- n - 1L
+  } else {
+    repeat { n <- n + 1L; if (n >= n_full || mean_sig(n) >= target) break }
+  }
+  n
 }

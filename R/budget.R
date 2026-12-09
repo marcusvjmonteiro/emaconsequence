@@ -94,6 +94,5 @@ prompts_needed <- function(schedule, params, budgets = c(7, 14, 21, 28, 42, 56, 
 }
 
 .calibration_note <- function() paste(
-  "Approximation (Laplace, population known). At the one cell where it was checked against full Bayesian",
-  "fits (Study 1 of the source study) it was optimistic by about 0.05 in Spearman; the offset is not known",
-  "elsewhere.")
+  "This approximation was optimistic by about 0.05 in Spearman at the one cell where it was checked against a",
+  "full Bayesian fit (Study 1). The offset is not known elsewhere.")

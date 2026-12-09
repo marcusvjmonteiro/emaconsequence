@@ -5,6 +5,34 @@
 
 .fmt <- function(x, d = 3) ifelse(is.na(x), "NA", formatC(x, format = "f", digits = d))
 
+.assumptions <- function() paste(
+  "Model M3 (regime R1): at each answered prompt that finds the person in the choice situation, the log-odds",
+  "of the target behaviour is beta plus, for each earlier occurrence followed by the consequence, a jump alpha",
+  "that decays exponentially at rate delta in clock time (half-life log(2)/delta), overnight included unless",
+  "night_decay = FALSE. Consequences are recorded without error; no saturation; beta constant over the study;",
+  "person-level alpha, log delta and beta are normal.")
+
+.wrap <- function(x, prefix = "") paste(strwrap(x, prefix = prefix), collapse = "\n")
+
+.translate <- function(params) {
+  rng <- function(v, d = 2) if (length(v) == 1) format(round(v, d)) else
+    sprintf("%s to %s", format(round(v[1], d)), format(round(v[2], d)))
+  g <- m3_grid(params, 2)
+  c(sprintf("alpha = %s (choice probability p0 = %s with no recent consequence; p1 = %s right after one)",
+            rng(range(g$alpha)), rng(params$p0), rng(params$p1)),
+    sprintf("delta = %s per hour (half-life %s h); beta = %s; kappa = %s", rng(range(g$delta), 3),
+            rng(params$half_life), rng(range(g$beta)), rng(params$kappa)),
+    if (all(lengths(params[c("p0", "p1", "half_life", "kappa")]) == 1))
+      "All four quantities were given as single values: the comparison holds for those values only.")
+}
+
+.header <- function(params) {
+  cat(.wrap(.assumptions()), "\n", sep = "")
+  cat(paste(.translate(params), collapse = "\n"), "\n\n", sep = "")
+}
+
+.extrap_label <- "extrapolation: computed with the same model, not validated by the paper's checks"
+
 # Half-life precision factor; above 100 the half-life is not estimable in any practical sense.
 .hl <- function(x) ifelse(is.na(x), "NA", ifelse(x > 100, ">100", formatC(x, format = "f", digits = 2)))
 
@@ -12,15 +40,13 @@
   out <- sum(!region$inside_validated_box)
   msg <- character()
   if (out > 0) msg <- c(msg, sprintf(paste(
-    "%d of %d grid points lie outside the parameter box where the source study validated the calculus",
-    "(delta*gap in [0.25, 1], kappa in [0.4, 1], beta in [-1.5, 0.5], alpha in [0.5, 1.5]); results there are",
-    "extrapolations."), out, nrow(region)))
-  hi <- region$load >= 2
-  if (any(hi)) msg <- c(msg, sprintf(paste(
-    "%d grid point(s) have load index alpha*kappa/(delta*gap) >= 2. In the source study every case where",
-    "the expected-information ordering of schedules failed to predict the finite-sample ordering had load",
-    "above 2 (none below 1.6). This is a post hoc observation, not a tested threshold: check those points",
-    "with simulate_recovery()."), sum(hi)))
+    "%d of %d grid points lie outside the parameter box of the paper's analytic validation",
+    "(delta*gap in [0.25, 1], kappa in [0.4, 1], beta in [-1.5, 0.5], alpha in [0.5, 1.5]); rows marked",
+    "\"extrapolation\": computed with the same model, not validated by the paper's checks."), out, nrow(region)))
+  msg <- c(msg, sprintf(paste(
+    "Load index alpha*kappa/(delta*gap) over the grid: %s to %s. Post hoc summary from a grid of 81 cells; in",
+    "that grid and in 16 new cells, event-triggered probes never lost to a fixed schedule when load < 2. Load >= 2",
+    "is not a failure prediction. The index ignores beta."), .fmt(min(region$load), 2), .fmt(max(region$load), 2)))
   msg
 }
 
@@ -28,6 +54,7 @@
 print.ema_check <- function(x, ...) {
   t <- x$table
   cat("Design check (analytic; ", x$n_hist, " simulated histories per point)\n\n", sep = "")
+  .header(x$params)
   for (s in unique(t$schedule)) {
     k <- t[t$schedule == s, ]
     cat(sprintf("%s  [evidence: %s]\n", s, k$evidence[1]))
@@ -35,13 +62,21 @@ print.ema_check <- function(x, ...) {
                                         sum(!k$identified), nrow(k)))
     if (any(k$single_lag, na.rm = TRUE)) cat(paste(
       "  All consequences are seen at a single lag: alpha and delta cannot be separated (Prop. 1).\n"))
-    cat(sprintf("  prompts/person %s; consequences/person %s (10th pct %s)\n",
-                .fmt(mean(k$prompts), 1), .fmt(mean(k$consequences), 1), .fmt(min(k$consequences_p10), 0)))
+    d <- x$schedules[[s]]$days
+    cat(sprintf("  answered prompts/person %s%s; occurrences/person %s; consequences/person %s (10th pct %s)\n",
+                .fmt(mean(k$prompts), 1),
+                if (is.finite(d) && mean(k$probes) > 0) sprintf(" (of which event-triggered %s, %s per day)",
+                  .fmt(mean(k$probes), 1), .fmt(mean(k$probes) / d, 1)) else "",
+                .fmt(mean(k$occurrences), 1), .fmt(mean(k$consequences), 1), .fmt(min(k$consequences_p10), 0)))
+    if (any(is.finite(k$ceiling_p)))
+      cat(sprintf("  mean choice probability within half a half-life after a consequence: %s to %s\n",
+                  .fmt(min(k$ceiling_p, na.rm = TRUE), 2), .fmt(max(k$ceiling_p, na.rm = TRUE), 2)))
     if (any(k$near_ceiling, na.rm = TRUE)) cat(sprintf(paste(
-      "  Near ceiling at %d point(s): mean choice probability shortly after a consequence > 0.9;",
-      "precision is limited by saturation there.\n"), sum(k$near_ceiling, na.rm = TRUE)))
+      "  At %d point(s) it exceeds 0.9 (a reporting convention): after consequences the target behaviour is near",
+      "certain; prompts placed right after consequences carry little information (Bernoulli ceiling).\n"),
+      sum(k$near_ceiling, na.rm = TRUE)))
     if (any(k$probe_outside_share > 0.05, na.rm = TRUE)) cat(sprintf(
-      "  %s of event-triggered prompts fall outside the waking window.\n",
+      "  %s of event-triggered prompts fall outside the waking window: the burden and the information of this design are overstated.\n",
       paste0(round(100 * max(k$probe_outside_share, na.rm = TRUE)), "%")))
   }
   m <- .region_message(t[!duplicated(t$point), ])
@@ -55,11 +90,13 @@ print.ema_comparison <- function(x, ...) {
   cat(sprintf("Schedule comparison (analytic, per person; matched on %s prompts; reference: %s)\n",
               x$match, x$reference))
   cat(sprintf("%d grid point(s), %d histories each, %d bootstrap resamples\n\n", nrow(x$grid), x$n_hist, x$n_boot))
+  .header(x$params)
   agg <- do.call(rbind, lapply(split(t, t$schedule), function(k) data.frame(
     schedule = k$schedule[1], prompts = .fmt(mean(k$prompts), 1),
     se_alpha = paste0(.fmt(min(k$se_alpha)), "-", .fmt(max(k$se_alpha))),
     rel_se_alpha = paste0(.fmt(min(k$rel_se_alpha), 2), "-", .fmt(max(k$rel_se_alpha), 2)),
     halflife_x = paste0(.hl(min(k$halflife_factor)), "-", .hl(max(k$halflife_factor))),
+    probes = .fmt(mean(k$probes), 1),
     cor = .fmt(mean(k$cor_alpha_logdelta), 2), CV = .fmt(mean(k$CV), 2),
     worst_loss = .fmt(max(k$loss_vs_best), 2), evidence = k$evidence[1])))
   agg <- agg[match(x$robust$schedule, agg$schedule), ]
@@ -68,6 +105,7 @@ print.ema_comparison <- function(x, ...) {
   cat("\">100\" means the half-life is not estimable with that schedule at some point of the grid.\n")
   cat(sprintf("Robust choice (smallest worst-case SE(alpha) relative to the best schedule at each point): %s\n",
               x$robust_choice))
+  if (any(x$table$extrapolation)) cat("Some rows are outside the validated region or use a schedule type without evidence: see $table$extrapolation.\n")
   if (length(unique(x$orderings$ordering)) > 1)
     cat("The ordering of schedules changes across the grid; see $orderings and $table.\n")
   m <- .region_message(x$region)
@@ -77,13 +115,15 @@ print.ema_comparison <- function(x, ...) {
 
 #' @export
 print.ema_budget <- function(x, ...) {
-  cat(sprintf("Predicted reliability (approximate; %d simulated persons per budget and point)\n", x$n_persons))
+  cat(sprintf("Predicted reliability (approximate; %d simulated persons per budget and point)\n\n", x$n_persons))
+  .header(x$params)
   cat(sprintf("Target Spearman for alpha: %.2f\n\n", x$target))
   n <- x$needed
   for (i in seq_len(nrow(n))) cat(sprintf("  point %d: %s\n", n$point[i],
     if (is.na(n$budget_for_target[i])) "target not reached within the budgets evaluated" else
       sprintf("about %s %s (%s answered prompts per person)", .fmt(n$budget_for_target[i], 0), x$unit,
               .fmt(n$prompts_for_target[i], 0))))
+  cat("  (Predictions for log delta are in $curve; they are less validated than those for alpha.)\n")
   cat("\n", paste(strwrap(x$calibration_note, prefix = "  "), collapse = "\n"), "\n", sep = "")
   invisible(x)
 }
