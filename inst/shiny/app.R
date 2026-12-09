@@ -63,7 +63,7 @@ server <- function(input, output, session) {
   output$tab <- renderTable(summary(res()$cmp)[, c("schedule", "point", "n_regular", "days_run", "matched",
                                                     "prompts", "se_alpha", "se_alpha_over_tau", "rel_se_alpha",
                                                     "rel_lo", "rel_hi", "se_logdelta", "cor_alpha_logdelta", "W", "CV",
-                                                    "evidence", "extrapolation")], digits = 3)
+                                                    "evidence", "extrapolation", "not_covered")], digits = 3)
 }
 
 shinyApp(ui, server)

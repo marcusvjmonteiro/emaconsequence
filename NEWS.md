@@ -1,5 +1,12 @@
 # emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
 
+* Record R1: layer 1 and 2 report `practically_unseparable` (|cor(alpha, log delta)| > 0.99 or lag CV < 0.05;
+  thresholds chosen after the pilot-cell results were seen); the exact test is kept; no infinite loss in the
+  minimax rule for these points. The correlation is always shown: an unflagged design is not thereby separable.
+* Record R2: `extrapolation` = outside the validated box or a type without finite-sample evidence (stratified,
+  custom, random+probe, day jitter); new `not_covered` (day structure, thinning) is printed once per report with
+  its reasons.
+
 * `probe_opportunity` (default: `opportunity`): event-triggered prompts are thinned like regular ones. Uses
   a planner copy of the frozen event loop, identical to it when `probe_opportunity = 1` (audit B1).
 * Budget matching is two-sided: schedules are shortened or lengthened (days, or `T`); `matched`, `days_run`

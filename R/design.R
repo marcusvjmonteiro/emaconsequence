@@ -16,8 +16,29 @@
   if (ty == "fixed" && probe) return("analytic + finite-sample at one cell (as eventcont/twolag, no night)")
   if (ty == "random" && probe) return("analytic only (C13g G7, no night)")
   if (ty %in% c("fixed", "random")) return("analytic + finite-sample at one cell (Study 2, no night)")
-  if (ty == "jitter") return("analytic (C13g, no night); finite-sample in Study 1")
+  if (ty == "jitter") return("analytic only (day jitter differs from the paper's jitter)")
   "no evidence yet"
+}
+
+# Practical identification (record R1, 2026-12-09): thresholds fixed after the audit saw cor = 0.9998 for paired
+# and 0.74-0.89 for the paper's schemes at the pilot cell (post hoc; stated in E1).
+.practical_unseparable <- function(cor, cv)
+  (is.finite(cor) & abs(cor) > 0.99) | (is.finite(cv) & cv < 0.05)
+
+# Record R2 (2026-12-09). Level 1, "extrapolation": outside the C13g box, or a schedule type without finite-sample
+# evidence. Level 2, "not covered": day structure, or thinning (opportunity / probe_opportunity < 1), which no
+# check of the paper covered; reported once per report, not per row.
+.finite_evidence <- function(s) {
+  if (s$type == "paper") return(s$scheme %in% c("fixed", "random", "eventcont", "twolag", "jitter"))
+  ty <- s$type; probe <- !is.null(s$probe_lag)
+  (ty == "fixed") || (ty == "random" && !probe)
+}
+.not_covered <- function(s) {
+  reasons <- character()
+  if (s$type != "paper") reasons <- c(reasons, "day structure (night gap)")
+  if (s$opportunity < 1) reasons <- c(reasons, "opportunity < 1")
+  if (!is.null(s$probe_lag) && s$probe_opportunity < 1) reasons <- c(reasons, "probe_opportunity < 1")
+  reasons
 }
 
 .region_flags <- function(grid, schedule) {
@@ -86,15 +107,19 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
     for (i in seq_len(nrow(grid))) {
       pt <- grid[i, ]
       ei <- .expected_info(s, pt, n_hist)
+      sc <- .se_cor(ei$I)
       rows[[length(rows) + 1]] <- data.frame(
         schedule = nm, point = pt$point, prompts = ei$signals, probes = ei$probes,
         occurrences = ei$occurrences, consequences = ei$consequences, consequences_p10 = ei$consequences_p10,
         rcond = .rcond_scaled(ei$I), identified = .rcond_scaled(ei$I) >= 1e-8,
         single_lag = is.finite(ei$cv) && ei$cv < 1e-8,
+        cor_alpha_logdelta = sc[["cor"]], lag_cv = ei$cv,
+        practically_unseparable = .practical_unseparable(sc[["cor"]], ei$cv),
         ceiling_p = ei$ceiling_p, near_ceiling = is.finite(ei$ceiling_p) && ei$ceiling_p > 0.9,
         load = reg$load[i], delta_dt = reg$delta_dt[i], inside_validated_box = reg$inside_validated_box[i],
         probe_outside_share = ei$probe_outside_share, evidence = .evidence(s),
-        extrapolation = !reg$inside_validated_box[i] || grepl("^no evidence", .evidence(s)), stringsAsFactors = FALSE)
+        extrapolation = !reg$inside_validated_box[i] || !.finite_evidence(s),
+        not_covered = length(.not_covered(s)) > 0, stringsAsFactors = FALSE)
     }
   })
   structure(list(table = do.call(rbind, rows), grid = grid, params = params, schedules = schedules,
@@ -180,6 +205,7 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
         # delta method; NA when SE(log delta) > 0.5, where it misleads (audit, I8): use halflife_factor
         se_halflife = if (is.finite(sc[["se_logdelta"]]) && sc[["se_logdelta"]] <= 0.5)
           log(2) / pt$delta * sc[["se_logdelta"]] else NA_real_,
+        practically_unseparable = .practical_unseparable(sc[["cor"]], ei$cv),
         W = ei$W, CV = ei$cv, se_alpha_mcse = stats::sd(bs), evidence = .evidence(s),
         stringsAsFactors = FALSE)
     }
@@ -192,7 +218,8 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
   tab$delta_dt <- region$delta_dt[k]
   tab$load <- region$load[k]
   tab$inside_validated_box <- region$inside_validated_box[k]
-  tab$extrapolation <- !tab$inside_validated_box | grepl("^no evidence", tab$evidence)
+  tab$extrapolation <- !tab$inside_validated_box | !vapply(tab$schedule, function(nm) .finite_evidence(schedules[[nm]]), logical(1))
+  tab$not_covered <- vapply(tab$schedule, function(nm) length(.not_covered(schedules[[nm]])) > 0, logical(1))
   # relative SE against the reference, with percentile bootstrap intervals (independent histories)
   tab$rel_se_alpha <- tab$rel_lo <- tab$rel_hi <- NA_real_
   for (i in seq_len(nrow(grid))) {

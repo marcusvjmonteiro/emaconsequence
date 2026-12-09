@@ -33,6 +33,18 @@
 
 .extrap_label <- "extrapolation: computed with the same model, not validated by the paper's checks"
 
+# Level 2 of record R2: stated once per report, with the reasons per schedule.
+.not_covered_message <- function(schedules) {
+  m <- character()
+  for (nm in names(schedules)) {
+    r <- .not_covered(schedules[[nm]])
+    if (length(r)) m <- c(m, sprintf("%s: %s.", nm, paste(r, collapse = "; ")))
+  }
+  if (!length(m)) return(character())
+  c("Not covered by the paper's checks (no analytic or finite-sample check of the paper includes these features):", m,
+    "The numbers are computed with the same model and are not wrong for that reason; simulated recovery (layer 3) is the remedy.")
+}
+
 # Half-life precision factor; above 100 the half-life is not estimable in any practical sense.
 .hl <- function(x) ifelse(is.na(x), "NA", ifelse(x > 100, ">100", formatC(x, format = "f", digits = 2)))
 
@@ -80,6 +92,10 @@ print.ema_check <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
                 .fmt(mean(k$occurrences), 1), .fmt(mean(k$consequences), 1), .fmt(min(k$consequences_p10), 0)))
     if (any(!k$identified)) cat(sprintf("  NOT IDENTIFIED at %d of %d points (reciprocal condition < 1e-8).\n",
                                         sum(!k$identified), nrow(k)))
+    if (any(k$practically_unseparable, na.rm = TRUE)) cat(sprintf(paste(
+      "  alpha and delta practically not separable with this design at %d of %d points",
+      "(|cor(alpha, log delta)| > 0.99 or lag CV < 0.05; thresholds chosen after seeing the pilot-cell results).\n"),
+      sum(k$practically_unseparable, na.rm = TRUE), nrow(k)))
     if (any(k$single_lag, na.rm = TRUE)) cat(paste(
       "  All consequences are seen at a single lag: alpha and delta cannot be separated (Prop. 1).\n"))
     if (any(is.finite(k$ceiling_p)))
@@ -93,12 +109,12 @@ print.ema_check <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
       "  %s of event-triggered prompts fall outside the waking window: the burden and the information of this design are overstated.\n",
       paste0(round(100 * max(k$probe_outside_share, na.rm = TRUE)), "%")))
   }
-  if (.region_) .print_region(t)
+  if (.region_) .print_region(t, x$schedules)
   invisible(x)
 }
 
-.print_region <- function(region) {
-  m <- .region_message(region)
+.print_region <- function(region, schedules = NULL) {
+  m <- c(.region_message(region), if (!is.null(schedules)) .not_covered_message(schedules))
   cat("\n", paste(vapply(m, function(z) paste(strwrap(z, prefix = "  "), collapse = "\n"), ""), collapse = "\n"),
       "\n", sep = "")
 }
@@ -138,7 +154,10 @@ print.ema_comparison <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
     paste(x$robust$schedule[x$robust$not_identified_points > 0], collapse = ", ")))
   if (length(unique(x$orderings$ordering)) > 1)
     cat("The ordering of schedules changes across the grid; see $orderings and $table.\n")
-  if (.region_) .print_region(x$region)
+  if (any(t$practically_unseparable, na.rm = TRUE)) cat(sprintf(paste(
+    "Practically not separable (|cor(alpha, log delta)| > 0.99 or lag CV < 0.05; reported, not treated as infinite loss): %s.\n"),
+    paste(unique(t$schedule[t$practically_unseparable]), collapse = ", ")))
+  if (.region_) .print_region(x$region, x$schedules)
   invisible(x)
 }
 
@@ -272,7 +291,7 @@ ema_report <- function(check = NULL, comparison = NULL, budget = NULL) {
   if (!is.null(src)) {
     tb <- src$table
     for (s in unique(tb$schedule)) cat(sprintf("  %s: %s\n", s, tb$evidence[tb$schedule == s][1]))
-    .print_region(if (!is.null(comparison)) comparison$region else check$table)
+    .print_region(if (!is.null(comparison)) comparison$region else check$table, src$schedules)
   }
   invisible(list(check = check, comparison = comparison, budget = budget))
 }
