@@ -3,7 +3,7 @@
 \alias{ema_schedule}
 \title{Define an EMA prompt schedule}
 \usage{
-ema_schedule(days, prompts_per_day, window = c(9, 21), type = "fixed", probe_lag = NULL, night_decay = TRUE, opportunity = 1, times = NULL, label = NULL)
+ema_schedule(days, prompts_per_day, window = c(9, 21), type = "fixed", probe_lag = NULL, night_decay = TRUE, opportunity = 1, probe_opportunity = opportunity, times = NULL, label = NULL)
 }
 \arguments{
 \item{days}{Number of study days.}
@@ -24,8 +24,10 @@ ema_schedule(days, prompts_per_day, window = c(9, 21), type = "fixed", probe_lag
 \item{night_decay}{If \code{TRUE} (default) the effect of a consequence keeps decaying overnight in clock time.
   If \code{FALSE} the night is removed from the time axis (no forgetting during sleep).}
 \item{opportunity}{Probability in (0, 1] that a regular prompt is answered and finds the person in the
-  choice situation. Implemented by independent thinning of regular prompts; event-triggered prompts are
-  always kept (see Details).}
+  choice situation. Implemented by independent thinning of regular prompts.}
+\item{probe_opportunity}{Probability in (0, 1] that an event-triggered prompt is answered and finds the
+  person in the choice situation (default: the same as \code{opportunity}). A thinned probe does not happen and
+  carries no choice. Set it to 1 to reproduce the source study, where every probe was answered.}
 \item{times}{For \code{type = "custom"}: prompt times in hours from the start of the study (clock time).}
 \item{label}{Optional name shown in reports.}
 }
@@ -37,9 +39,12 @@ NA
 An object of class \code{ema_schedule}.
 }
 \details{
-Event-triggered prompts are scheduled by the frozen generator of the source study, which does not
-  know the waking window. Probes falling outside the window are kept, and their share is reported by
-  \code{\link{check_design}()}. Missed prompts are modelled as "no choice opportunity" (thinning). A missed prompt at
+Event-triggered prompts are scheduled by the event loop of the source study's generator (a
+  planner copy that adds \code{probe_opportunity}; identical to the frozen generator when it is 1), which does
+  not know the waking window. Probes falling outside the window are kept, and their share, measured in
+  clock time from the triggering prompt, is reported by \code{\link{check_design}()}. With \code{night_decay = FALSE} a probe
+  that would fall after the end of the window is placed at the start of the next waking window on the
+  decay axis; it still counts as outside the window. Missed prompts are modelled as "no choice opportunity" (thinning). A missed prompt at
   which the behaviour did occur unrecorded is outside the model (regime R2 of the source study).
 }
 \examples{

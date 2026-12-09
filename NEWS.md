@@ -1,3 +1,19 @@
+# emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
+
+* `probe_opportunity` (default: `opportunity`): event-triggered prompts are thinned like regular ones. Uses
+  a planner copy of the frozen event loop, identical to it when `probe_opportunity = 1` (audit B1).
+* Budget matching is two-sided: schedules are shortened or lengthened (days, or `T`); `matched`, `days_run`
+  and a warning when a schedule cannot reach the budget (B2).
+* The minimax choice counts a point where a schedule is not identified as an infinite loss (B3).
+* `simulate_recovery()` matches budgets as layer 2 and Study 2 do, and reports `ridge_cor_mu` and the strict
+  convergence rate (I2); warns when the draws cannot meet the convergence rule.
+* Region check and load index per schedule (I4); probes outside the window measured in clock time also
+  without night decay (I5); `se_alpha_over_tau` (I6); report order and `ema_report()` (I7); `se_halflife`
+  NA when SE(log delta) > 0.5 (I8); vignette rewritten for readers outside methods (I9); no crash on persons
+  without answered prompts (I10).
+* Minor: symbols of C4 restored; seed no longer changes the caller's random stream; "at most" when the target
+  is reached at the smallest budget; default reference is the fixed schedule; clearer errors.
+
 # emaconsequence 0.1.0
 
 * First release: elicitation (`m3_elicit()`), schedules (`ema_schedule()`, `ema_schedule_paper()`),

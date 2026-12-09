@@ -35,7 +35,8 @@
 #'   \eqn{\delta = \log 2 / h} (per hour).
 #' @param kappa Proportion of occurrences of the target behaviour that are followed by the consequence, in (0, 1].
 #' @param p1_spread,half_life_spread,p0_spread Optional `c(low, high)`: the range holding 90% of people, at the
-#'   population values of the other quantities. Converted to the person-level SDs \eqn{\tau_\alpha},
+#'   population values of the other quantities (for `p1_spread`, at the value of `p0` given; when `p0` is a
+#'   range, the conversion is done once, at `p0` as given, not per grid point). Converted to the person-level SDs \eqn{\tau_\alpha},
 #'   \eqn{\tau_{\log\delta}}, \eqn{\tau_\beta}. If `NULL`, the values of the source study are used
 #'   (0.25, 0.5, 0.2).
 #' @param rho Correlation between person-level \eqn{\alpha} and \eqn{\log\delta}.

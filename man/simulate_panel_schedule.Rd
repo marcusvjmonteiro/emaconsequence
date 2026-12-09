@@ -3,7 +3,7 @@
 \alias{simulate_panel_schedule}
 \title{Simulate one panel of persons under a schedule}
 \usage{
-simulate_panel_schedule(schedule, N, mu_beta, mu_alpha, mu_delta, tau_beta, tau_alpha, tau_logdelta, rho = 0, kappa, master_seed = 1L, cell_id = 1L, rep = 1L)
+simulate_panel_schedule(schedule, N, mu_beta, mu_alpha, mu_delta, tau_beta, tau_alpha, tau_logdelta, rho = 0, kappa, master_seed = 1L, cell_id = 1L, rep = 1L, n_reg = NULL)
 }
 \arguments{
 \item{schedule}{An \code{ema_schedule}.}
@@ -12,6 +12,7 @@ simulate_panel_schedule(schedule, N, mu_beta, mu_alpha, mu_delta, tau_beta, tau_
 \item{tau_beta,tau_alpha,tau_logdelta,rho}{Person-level SDs and correlation of alpha and log delta.}
 \item{kappa}{Share of occurrences with consequence.}
 \item{master_seed,cell_id,rep}{Seed components (formula of the source study).}
+\item{n_reg}{Optional number of scheduled regular prompts (budget matching, as in \code{\link{compare_schedules}()}).}
 }
 \description{
 Reproduces the random stream of the source study's \code{simulate_panel} (same seed formula, same order of

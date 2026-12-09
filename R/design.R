@@ -56,8 +56,9 @@
 #' @return An object of class `ema_check`, with a data frame `table` (one row per schedule and grid point).
 #' @details Columns of `table`:
 #'   * `prompts`, `occurrences`, `consequences`, `consequences_p10`: expected answered prompts,
-#'     occurrences of the target behaviour and consequences per person (mean; 10th percentile across
-#'     simulated persons for consequences), at the population values;
+#'     occurrences of the target behaviour and consequences per person (mean; for consequences also the 10th
+#'     percentile across simulated histories, all at the population values, so it reflects the randomness of
+#'     a history but not between-person differences);
 #'   * `rcond`: reciprocal condition number of the scaled expected information of (beta, alpha, log delta);
 #'     `identified` is `rcond >= 1e-8` (threshold fixed in the specification);
 #'   * `single_lag`: TRUE when the lag dispersion of the (alpha, log delta) block is zero (Prop. 1 of the
@@ -78,9 +79,8 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
   schedules <- .as_schedule_list(schedules)
   stopifnot(inherits(params, "m3_params"))
   grid <- m3_grid(params, grid_n)
-  set.seed(seed)
   rows <- list()
-  for (nm in names(schedules)) {
+  .with_seed(seed, for (nm in names(schedules)) {
     s <- schedules[[nm]]
     reg <- .region_flags(grid, s)
     for (i in seq_len(nrow(grid))) {
@@ -96,7 +96,7 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
         probe_outside_share = ei$probe_outside_share, evidence = .evidence(s),
         extrapolation = !reg$inside_validated_box[i] || grepl("^no evidence", .evidence(s)), stringsAsFactors = FALSE)
     }
-  }
+  })
   structure(list(table = do.call(rbind, rows), grid = grid, params = params, schedules = schedules,
                  n_hist = n_hist, seed = seed, call = match.call()), class = "ema_check")
 }
@@ -110,16 +110,24 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
 #' regular prompts.
 #'
 #' @inheritParams check_design
-#' @param reference Name of the reference schedule for relative SEs (default: the first).
+#' @param reference Name of the reference schedule for relative SEs (default: the first schedule of type
+#'   `fixed` without probes, otherwise the first).
 #' @param match `"answered"` (equal expected answered prompts, the rule of the source study: schedules with
 #'   event-triggered prompts get fewer regular prompts) or `"regular"` (the probe is extra burden).
 #' @param n_boot Bootstrap resamples of histories for the intervals of the relative SE.
-#' @return An object of class `ema_comparison` with data frames `table` (one row per schedule and point; SEs of
-#'   alpha, log delta and the half-life in hours by the delta method, the alpha-log delta correlation, W, CV,
-#'   relative SE of alpha with a bootstrap interval, load index and the `extrapolation` flag) and
-#'   `robust` (worst-case relative SE of alpha per schedule over the grid), and the robust choice.
+#' @return An object of class `ema_comparison` with data frames `table` (one row per schedule and point:
+#'   regular prompts and days actually run after budget matching, whether the budget was `matched`, SEs of
+#'   alpha (also relative to the between-person SD `tau_alpha`: values near or above 1 mean that persons
+#'   cannot be told apart on alpha), log delta and the half-life in hours by the delta method (NA when
+#'   SE(log delta) > 0.5; use `halflife_factor`), the alpha-log delta correlation, W, CV, relative SE of alpha
+#'   with a bootstrap interval, each schedule's own load index and region check, and the `extrapolation`
+#'   flag), `robust` (worst-case loss per schedule over the grid, with the number of points where it is not
+#'   identified or not matched), and the robust choice.
 #' @details The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that
-#'   point), over all grid points, is smallest (minimax relative loss). It is reported with the full table
+#'   point), over all grid points, is smallest (minimax relative loss). A schedule that is not identified at a
+#'   point has an infinite loss there. With `match = "answered"` a schedule is shortened or lengthened (days,
+#'   or `T`) to the reference's expected answered prompts; a custom schedule cannot be lengthened, and a
+#'   warning names any schedule left unmatched. It is reported with the full table
 #'   because the ordering of schedules can change across the grid.
 #'
 #'   All quantities are asymptotic and per person ("analytic" in the reports): they do not include the
@@ -137,12 +145,11 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
   match <- match.arg(match)
   schedules <- .as_schedule_list(schedules)
   stopifnot(inherits(params, "m3_params"))
-  if (is.null(reference)) reference <- names(schedules)[1]
+  if (is.null(reference)) reference <- .default_reference(schedules)
   if (!reference %in% names(schedules)) stop("`reference` must be one of the schedule names", call. = FALSE)
   grid <- m3_grid(params, grid_n)
-  set.seed(seed)
   rows <- list(); boots <- list()
-  for (i in seq_len(nrow(grid))) {
+  .with_seed(seed, for (i in seq_len(nrow(grid))) {
     pt <- grid[i, ]
     # budget: expected answered prompts of the reference schedule without probes
     sref <- schedules[[reference]]
@@ -154,6 +161,7 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
       n_reg <- if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
                                            n_regular(s) * s$opportunity != budget))
         .calibrate_n_reg(s, pt, budget) else NULL
+      matched <- match == "regular" || is.null(n_reg) || isTRUE(attr(n_reg, "matched"))
       ei <- .expected_info(s, pt, n_hist, n_reg)
       sc <- .se_cor(ei$I)
       # bootstrap of SE(alpha) over histories
@@ -163,19 +171,27 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
       }, numeric(1))
       boots[[paste(i, nm)]] <- bs
       rows[[length(rows) + 1]] <- data.frame(
-        schedule = nm, point = pt$point, n_regular = if (is.null(n_reg)) n_regular(s) else n_reg,
+        schedule = nm, point = pt$point, n_regular = if (is.null(n_reg)) n_regular(s) else as.integer(n_reg),
+        days_run = .days_run(s, if (is.null(n_reg)) n_regular(s) else n_reg), matched = matched,
         prompts = ei$signals, probes = ei$probes, consequences = ei$consequences,
-        se_alpha = sc[["se_alpha"]], se_logdelta = sc[["se_logdelta"]],
+        se_alpha = sc[["se_alpha"]], se_alpha_over_tau = sc[["se_alpha"]] / params$tau_alpha,
+        se_logdelta = sc[["se_logdelta"]],
         halflife_factor = exp(sc[["se_logdelta"]]), cor_alpha_logdelta = sc[["cor"]],
-        se_halflife = log(2) / pt$delta * sc[["se_logdelta"]],
+        # delta method; NA when SE(log delta) > 0.5, where it misleads (audit, I8): use halflife_factor
+        se_halflife = if (is.finite(sc[["se_logdelta"]]) && sc[["se_logdelta"]] <= 0.5)
+          log(2) / pt$delta * sc[["se_logdelta"]] else NA_real_,
         W = ei$W, CV = ei$cv, se_alpha_mcse = stats::sd(bs), evidence = .evidence(s),
         stringsAsFactors = FALSE)
     }
-  }
+  })
   tab <- do.call(rbind, rows)
-  reg <- .region_flags(grid, schedules[[reference]])
-  tab$load <- reg$load[match(tab$point, grid$point)]
-  tab$inside_validated_box <- reg$inside_validated_box[match(tab$point, grid$point)]
+  # region and load per schedule, with each schedule's own interval (audit 2026-12-09, I4)
+  region <- do.call(rbind, lapply(names(schedules), function(nm)
+    cbind(schedule = nm, point = grid$point, .region_flags(grid, schedules[[nm]]), stringsAsFactors = FALSE)))
+  k <- match(paste(tab$schedule, tab$point), paste(region$schedule, region$point))
+  tab$delta_dt <- region$delta_dt[k]
+  tab$load <- region$load[k]
+  tab$inside_validated_box <- region$inside_validated_box[k]
   tab$extrapolation <- !tab$inside_validated_box | grepl("^no evidence", tab$evidence)
   # relative SE against the reference, with percentile bootstrap intervals (independent histories)
   tab$rel_se_alpha <- tab$rel_lo <- tab$rel_hi <- NA_real_
@@ -191,16 +207,48 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
     }
   }
   # ordering per point and minimax relative loss
-  tab$rank_alpha <- stats::ave(tab$se_alpha, tab$point, FUN = function(x) rank(x, ties.method = "min"))
-  tab$loss_vs_best <- stats::ave(tab$se_alpha, tab$point, FUN = function(x) x / min(x, na.rm = TRUE))
-  robust <- stats::aggregate(loss_vs_best ~ schedule, data = tab, FUN = max)
-  names(robust)[2] <- "worst_case_loss"
+  tab$rank_alpha <- stats::ave(ifelse(is.finite(tab$se_alpha), tab$se_alpha, Inf), tab$point,
+                               FUN = function(x) rank(x, ties.method = "min"))
+  # a schedule that is not identified at a point (SE NA) loses infinitely there; NA rows are never dropped
+  # from the worst case (audit 2026-12-09, B3)
+  se_inf <- ifelse(is.finite(tab$se_alpha), tab$se_alpha, Inf)
+  tab$loss_vs_best <- stats::ave(se_inf, tab$point, FUN = function(x) x / min(x))
+  wc <- tapply(tab$loss_vs_best, tab$schedule, max)
+  robust <- data.frame(schedule = names(wc), worst_case_loss = unname(wc),
+                       not_identified_points = unname(tapply(!is.finite(tab$se_alpha), tab$schedule, sum)[names(wc)]),
+                       unmatched_points = unname(tapply(!tab$matched, tab$schedule, sum)[names(wc)]),
+                       stringsAsFactors = FALSE)
   robust <- robust[order(robust$worst_case_loss), ]
+  rownames(robust) <- NULL
+  if (any(!tab$matched)) warning(sprintf(paste(
+    "Budget not matched for %s: the schedule cannot reach the reference's expected answered prompts.",
+    "Its SEs are at a different budget; see $table$matched."),
+    paste(unique(tab$schedule[!tab$matched]), collapse = ", ")), call. = FALSE)
   orderings <- tapply(seq_len(nrow(tab)), tab$point, function(k)
-    paste(tab$schedule[k][order(tab$se_alpha[k])], collapse = " < "))
+    paste(tab$schedule[k][order(se_inf[k])], collapse = " < "))
   structure(list(table = tab, robust = robust, robust_choice = robust$schedule[1],
                  orderings = data.frame(point = as.integer(names(orderings)), ordering = unname(orderings)),
-                 grid = grid, region = .region_flags(grid, schedules[[reference]]), params = params,
+                 grid = grid, region = region, params = params,
                  schedules = schedules, reference = reference, match = match, n_hist = n_hist, n_boot = n_boot,
                  seed = seed, call = match.call()), class = "ema_comparison")
 }
+
+# Run `expr` with a seed and restore the caller's random stream afterwards (audit 2026-12-09, M2).
+.with_seed <- function(seed, expr) {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had) old <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv()) else
+    if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) rm(".Random.seed", envir = globalenv()))
+  set.seed(seed)
+  expr
+}
+
+# Default reference: the first schedule of type fixed without probes, else the first (audit, M8).
+.default_reference <- function(schedules) {
+  isfix <- vapply(schedules, function(s) (identical(s$type, "fixed") || identical(s$scheme, "fixed")) &&
+                    is.null(s$probe_lag), logical(1))
+  if (any(isfix)) names(schedules)[which(isfix)[1]] else names(schedules)[1]
+}
+
+# Days actually run by a day schedule with n_reg regular prompts (NA for paper and custom schedules).
+.days_run <- function(s, n_reg) if (s$type %in% c("paper", "custom")) NA_real_ else n_reg / s$prompts_per_day

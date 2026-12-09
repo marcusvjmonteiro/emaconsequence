@@ -6,7 +6,8 @@
 compare_schedules(schedules, params, reference = NULL, match = c("answered", "regular"), n_hist = 400L, n_boot = 200L, grid_n = 3L, seed = 1L)
 }
 \arguments{
-\item{reference}{Name of the reference schedule for relative SEs (default: the first).}
+\item{reference}{Name of the reference schedule for relative SEs (default: the first schedule of type
+  \code{fixed} without probes, otherwise the first).}
 \item{match}{\code{"answered"} (equal expected answered prompts, the rule of the source study: schedules with
   event-triggered prompts get fewer regular prompts) or \code{"regular"} (the probe is extra burden).}
 \item{n_boot}{Bootstrap resamples of histories for the intervals of the relative SE.}
@@ -25,14 +26,21 @@ regular prompts.
 
 }
 \value{
-An object of class \code{ema_comparison} with data frames \code{table} (one row per schedule and point; SEs of
-  alpha, log delta and the half-life in hours by the delta method, the alpha-log delta correlation, W, CV,
-  relative SE of alpha with a bootstrap interval, load index and the \code{extrapolation} flag) and
-  \code{robust} (worst-case relative SE of alpha per schedule over the grid), and the robust choice.
+An object of class \code{ema_comparison} with data frames \code{table} (one row per schedule and point:
+  regular prompts and days actually run after budget matching, whether the budget was \code{matched}, SEs of
+  alpha (also relative to the between-person SD \code{tau_alpha}: values near or above 1 mean that persons
+  cannot be told apart on alpha), log delta and the half-life in hours by the delta method (NA when
+  SE(log delta) > 0.5; use \code{halflife_factor}), the alpha-log delta correlation, W, CV, relative SE of alpha
+  with a bootstrap interval, each schedule's own load index and region check, and the \code{extrapolation}
+  flag), \code{robust} (worst-case loss per schedule over the grid, with the number of points where it is not
+  identified or not matched), and the robust choice.
 }
 \details{
 The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that
-  point), over all grid points, is smallest (minimax relative loss). It is reported with the full table
+  point), over all grid points, is smallest (minimax relative loss). A schedule that is not identified at a
+  point has an infinite loss there. With \code{match = "answered"} a schedule is shortened or lengthened (days,
+  or \code{T}) to the reference's expected answered prompts; a custom schedule cannot be lengthened, and a
+  warning names any schedule left unmatched. It is reported with the full table
   because the ordering of schedules can change across the grid.
 
   All quantities are asymptotic and per person ("analytic" in the reports): they do not include the

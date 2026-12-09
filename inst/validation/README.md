@@ -25,7 +25,9 @@ V1b, its Python oracle `analitico/fim_m3.py`. No Study 2 output or shard branch 
 - **V1d primary contrast.** The specification says "relative SE(alpha) against fixed" without naming the
   scheme. Fixed in `V1d_selection.R` before computing: the gate is random vs fixed (largest analytic gap and
   the contrast tested at finite sample in Study 2). The other three schemes are reported as secondary.
-- **V1d cells.** Load tertiles of alpha*kappa/delta_dt over the 81 C13g cells, 3 cells per tertile, seed
+- **V1d cells.** (Audit 2026-12-09, M5: `V1d_selection.R` and the V1d results entered the repository in the
+  same commit, so the order "selection before computation" cannot be shown from git history. The selection
+  is deterministic and is reproduced exactly by rerunning `V1d_selection.R`; the audit did so.) Load tertiles of alpha*kappa/delta_dt over the 81 C13g cells, 3 cells per tertile, seed
   20261209 (`results/V1d_cells.csv`).
 
 ## What the secondary V1d misses mean
@@ -55,3 +57,11 @@ of a binary search) the comparison alone extrapolated to about 6 minutes.
 `R CMD check --no-manual` gives one WARNING in the build container only: the container lacks the
 `en_US.UTF-8` locale. No other WARNING or NOTE. Tests: 51 pass, 2 skipped (V4 and the source-repository
 comparison, both need settings).
+
+## Rerun after the audit corrections (2026-12-09)
+
+After the corrections of the audit (`claude/p2-auditoria-emaconsequence.md` in the project), V1a (including
+the comparison with the source repository), V1b, V2, V3 (now also with the Study 1 pilot configuration,
+including the paired arm), V4 and `run_validation.R` were rerun. V1c, V1d and V1e give the same numbers as
+before to the last digit: the paper schedules have `probe_opportunity = 1`, and the planner's copy of the
+event loop is identical to the frozen generator in that case (test `test-audit-fixes.R`).

@@ -23,7 +23,9 @@ and estimated values it implies, as the study gets longer.
 }
 \value{
 An object of class \code{ema_budget} with \code{curve} (one row per point and budget) and \code{needed}
-  (interpolated budget per point; \code{NA} when the target is not reached within the largest budget).
+  (interpolated budget per point; \code{NA} when the target is not reached within the largest budget;
+  \code{at_or_below = TRUE} when it is already reached at the smallest budget, so the budget needed is at most
+  that one).
 }
 \details{
 This is an approximation: it treats the population distribution as known, ignores

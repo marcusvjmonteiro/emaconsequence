@@ -3,7 +3,7 @@
 \alias{simulate_recovery}
 \title{Layer 3: simulated recovery of person-level parameters by the full Bayesian model}
 \usage{
-simulate_recovery(schedules, params, N = 100L, R = 20L, chains = 4L, iter_warmup = 1000L, iter_sampling = 2000L, adapt_delta = 0.95, master_seed = 20261209L, stan_cache = file.path(tempdir(), "emaconsequence_stan"), verbose = TRUE)
+simulate_recovery(schedules, params, N = 100L, R = 20L, chains = 4L, iter_warmup = 1000L, iter_sampling = 2000L, adapt_delta = 0.95, master_seed = 20261209L, match = c("answered", "regular"), reference = NULL, stan_cache = file.path(tempdir(), "emaconsequence_stan"), verbose = TRUE)
 }
 \arguments{
 \item{schedules}{An \code{ema_schedule} or a named list of them.}
@@ -12,6 +12,8 @@ simulate_recovery(schedules, params, N = 100L, R = 20L, chains = 4L, iter_warmup
 \item{R}{Replications per schedule.}
 \item{chains,iter_warmup,iter_sampling,adapt_delta}{Sampler settings (defaults: those of Study 2).}
 \item{master_seed}{Master seed.}
+\item{match,reference}{Budget matching, as in \code{\link{compare_schedules}()} (default: equal expected answered
+  prompts, the rule of Study 2 of the source study).}
 \item{stan_cache}{Directory where the Stan program is compiled.}
 \item{verbose}{Print progress.}
 }

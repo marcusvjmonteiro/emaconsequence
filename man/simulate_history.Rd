@@ -11,7 +11,9 @@ simulate_history(schedule, beta, alpha, delta, kappa, n_reg = NULL)
 \item{n_reg}{Optional number of scheduled regular prompts (budget matching).}
 }
 \description{
-Thin wrapper around the frozen generator of the source study (\code{simulate_person}, tag study2-v1).
+Uses the event loop of the frozen generator of the source study (\code{simulate_person}, tag study2-v1), in a
+planner copy that adds the thinning of event-triggered prompts (\code{probe_opportunity}); with
+\code{probe_opportunity = 1} it is identical to the frozen generator.
 
 }
 \value{

@@ -23,8 +23,9 @@ An object of class \code{ema_check}, with a data frame \code{table} (one row per
 Columns of \code{table}:
 \itemize{
 \item \code{prompts}, \code{occurrences}, \code{consequences}, \code{consequences_p10}: expected answered prompts,
-    occurrences of the target behaviour and consequences per person (mean; 10th percentile across
-    simulated persons for consequences), at the population values;
+    occurrences of the target behaviour and consequences per person (mean; for consequences also the 10th
+    percentile across simulated histories, all at the population values, so it reflects the randomness of
+    a history but not between-person differences);
 \item \code{rcond}: reciprocal condition number of the scaled expected information of (beta, alpha, log delta);
     \code{identified} is \code{rcond >= 1e-8} (threshold fixed in the specification);
 \item \code{single_lag}: TRUE when the lag dispersion of the (alpha, log delta) block is zero (Prop. 1 of the

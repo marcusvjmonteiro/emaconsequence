@@ -1,7 +1,7 @@
 Package: emaconsequence
 Type: Package
 Title: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting
-Version: 0.1.0
+Version: 0.1.0.9000
 Authors@R: person("Marcus Vinicius", "Jordão Monteiro", role = c("aut", "cre"),
     email = "marcusvjmonteiro@gmail.com")
 Description: Design planner for ecological momentary assessment (EMA) studies that aim to

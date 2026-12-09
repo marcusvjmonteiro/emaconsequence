@@ -36,6 +36,12 @@ half-life of the effect of one relief is `log(2) / delta`.
 
 ## What we expect, in units we can reason about
 
+> **Before you choose `p1`.** `p1` is not the probability after a typical day; it is the probability at a
+> prompt arriving almost immediately after one relief episode, before any forgetting. The most common
+> mistake is to give the average chance of avoiding over a day in which relief happened some hours ago;
+> that number mixes the effect of relief with its fading, and it makes `p1` too low and the half-life
+> meaningless.
+
 **Every number below is illustrative.** None is an empirical estimate. A real study would take them from a
 pilot, from published EMA data on the same behaviour, or from the clinical team, and would give ranges.
 
@@ -60,10 +66,29 @@ s <- list(
 )
 ```
 
-The third design adds a prompt 15 minutes after each reported avoidance. To keep the burden equal, the
-comparison removes regular prompts from it until its expected number of answered prompts matches the others.
+The third design adds a prompt 15 minutes after each reported avoidance. That extra prompt is answered, and
+finds the person in the situation, with the same probability as a regular one (`probe_opportunity`, which
+defaults to `opportunity`); set it lower if you expect people to ignore extra prompts more often.
+
+To keep the burden equal, the comparison gives each design the same expected number of answered prompts.
+The design with extra prompts therefore keeps fewer regular prompts, which means it **ends a few days
+earlier**: the columns `regular` and `days` of the comparison show by how much.
+
+### Four terms used in the output
+
+* **gap** (written Δt in the paper): the mean interval, in hours, between answered prompts within a day.
+* **delta*gap** (δΔt): how much of the effect of one relief fades between two answered prompts. Near 0, the
+  effect hardly changes from one prompt to the next; above 1, most of it is gone before the next prompt.
+* **load index**: alpha * kappa / (delta * gap), a rough summary of how much relief accumulates between
+  prompts. It is reported, never used to choose a schedule.
+* **W and CV**: the two reasons a schedule is precise. W is how much the prompts are exposed to recent
+  reliefs; CV is how varied the delays between relief and prompt are. α and δ can be told apart only when
+  the delays vary (CV above 0).
 
 ## Layer 1: can the design answer the question at all?
+
+Layer 1 does not equalise the burden: it shows each design as written, so the design with extra prompts has
+more answered prompts here than in layer 2.
 
 ```{r}
 ck <- check_design(s, p, n_hist = 60, grid_n = 2)
@@ -81,10 +106,15 @@ cmp
 plot(cmp)
 ```
 
-Read the table in this order. First, the robust choice: the schedule whose worst loss against the best
-schedule, over every combination of the ranges given above, is smallest. Second, whether the ordering of
+Read the table in this order. First, the column `se_alpha_tau`: the expected standard error of a person's
+alpha divided by how much alpha varies between people. Values near or above 1 mean that, with this design,
+two people with typical but different strengths of relief cannot be told apart; only values well below 1
+(for example under 0.5) let the study rank people on alpha. If every schedule is above 1, no schedule
+choice will rescue the study at this length: it needs more days or more opportunities (layer 2b). Second,
+the robust choice: the schedule whose worst loss against the best
+schedule, over every combination of the ranges given above, is smallest. Third, whether the ordering of
 schedules changes across the ranges (`cmp$orderings`): if it does, the choice depends on values we do not
-know, and the robust choice is the safer one. Third, the factor `halflife_x`: with the best schedule the
+know, and the robust choice is the safer one. Fourth, the factor `halflife_x`: with the best schedule the
 half-life of a person is known only within this factor (one standard error, in large samples).
 
 ## Layer 2b: how many days?
@@ -94,9 +124,22 @@ b <- prompts_needed(s$probe, p, budgets = c(14, 28, 56), n_persons = 150, grid_n
 b
 ```
 
+"Target not reached" means that even the longest study evaluated does not reach the target ranking of
+people (Spearman 0.70) at that combination of values; extend `budgets`, or reconsider whether a
+person-level estimate is the right goal for that process.
+
 This is an approximation that was optimistic by about 0.05 in the one setting where it was compared with
 full Bayesian fits. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
 values from the ranges.
+
+## The whole report in one place
+
+`ema_report()` prints the three results in the order a reader needs them: assumptions, counts,
+identification and ceiling, comparison, budget, and the validation status.
+
+```{r, eval = FALSE}
+ema_report(ck, cmp, b)
+```
 
 ## What this does not cover
 

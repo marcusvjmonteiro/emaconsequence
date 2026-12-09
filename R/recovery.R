@@ -26,17 +26,19 @@
 #' @param tau_beta,tau_alpha,tau_logdelta,rho Person-level SDs and correlation of alpha and log delta.
 #' @param kappa Share of occurrences with consequence.
 #' @param master_seed,cell_id,rep Seed components (formula of the source study).
+#' @param n_reg Optional number of scheduled regular prompts (budget matching, as in [compare_schedules()]).
 #' @return A data frame with one row per answered prompt, as the source study's `simulate_panel`.
 #' @export
 simulate_panel_schedule <- function(schedule, N, mu_beta, mu_alpha, mu_delta, tau_beta, tau_alpha, tau_logdelta,
-                                    rho = 0, kappa, master_seed = 1L, cell_id = 1L, rep = 1L) {
+                                    rho = 0, kappa, master_seed = 1L, cell_id = 1L, rep = 1L, n_reg = NULL) {
   set.seed((master_seed * 1000003 + cell_id * 10007 + rep) %% 2147483647)
   pop <- frozen_fn("draw_population")(N, mu_alpha, tau_alpha, log(mu_delta), tau_logdelta, rho, mu_beta, tau_beta)
-  sp <- frozen_fn("simulate_person")
+  po <- .probe_opp(schedule)
   parts <- vector("list", N)
   for (i in seq_len(N)) {
     p <- list(beta = pop$beta[i], alpha = pop$alpha[i], delta = exp(pop$log_delta[i]), kappa = kappa, hbar = Inf)
-    r <- sp(p, schedule_times(schedule), extra_lag = schedule$probe_lag)
+    r <- .simulate_person_po(p, schedule_times(schedule, n_reg), extra_lag = schedule$probe_lag,
+                             probe_opportunity = po)
     r$cell_id <- cell_id; r$rep <- rep; r$person <- i - 1L
     r$alpha_true <- p$alpha; r$delta_true <- p$delta; r$beta_true <- p$beta
     parts[[i]] <- r
@@ -56,6 +58,8 @@ simulate_panel_schedule <- function(schedule, N, mu_beta, mu_alpha, mu_delta, ta
 #' @param R Replications per schedule.
 #' @param chains,iter_warmup,iter_sampling,adapt_delta Sampler settings (defaults: those of Study 2).
 #' @param master_seed Master seed.
+#' @param match,reference Budget matching, as in [compare_schedules()] (default: equal expected answered
+#'   prompts, the rule of Study 2 of the source study).
 #' @param stan_cache Directory where the Stan program is compiled.
 #' @param verbose Print progress.
 #' @return An object of class `ema_recovery` with `fits` (one row per schedule, replication and measure) and
@@ -76,8 +80,13 @@ simulate_panel_schedule <- function(schedule, N, mu_beta, mu_alpha, mu_delta, ta
 #' @export
 simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L, iter_warmup = 1000L,
                               iter_sampling = 2000L, adapt_delta = 0.95, master_seed = 20261209L,
+                              match = c("answered", "regular"), reference = NULL,
                               stan_cache = file.path(tempdir(), "emaconsequence_stan"), verbose = TRUE) {
+  match <- match.arg(match)
   schedules <- .as_schedule_list(schedules)
+  if (chains * iter_sampling < 1000)
+    warning(sprintf(paste("%d post-warmup draws in total: the convergence rule (bulk and tail ESS >= 400) will",
+                          "rarely be met, and non-converged fits count as 0."), chains * iter_sampling), call. = FALSE)
   stopifnot(inherits(params, "m3_params"))
   if (any(lengths(params[c("p0", "p1", "half_life", "kappa")]) > 1))
     stop("simulate_recovery() needs single values; run it at chosen points of the range", call. = FALSE)
@@ -88,6 +97,20 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
             overwrite = TRUE)
   mods <- list(m3 = cmdstanr::cmdstan_model(stan_file, quiet = TRUE), m3_is_rs = FALSE)
   pt <- m3_point(params$p0, params$p1, params$half_life, params$kappa)
+  # budget matching as in layer 2 and Study 2 (calibrated T; audit 2026-12-09, I2)
+  if (is.null(reference)) reference <- .default_reference(schedules)
+  if (!reference %in% names(schedules)) stop("`reference` must be one of the schedule names", call. = FALSE)
+  n_regs <- .with_seed(master_seed, {
+    sref <- schedules[[reference]]
+    budget <- if (is.null(sref$probe_lag)) n_regular(sref) * sref$opportunity else
+      mean(vapply(seq_len(200), function(h) nrow(simulate_history(sref, pt$beta, pt$alpha, pt$delta, pt$kappa)),
+                  numeric(1)))
+    lapply(schedules, function(s) if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
+                                                              n_regular(s) * s$opportunity != budget))
+      .calibrate_n_reg(s, pt, budget, n_hist = 400) else NULL)
+  })
+  unmatched <- names(Filter(function(n) !is.null(n) && !isTRUE(attr(n, "matched")), n_regs))
+  if (length(unmatched)) warning(sprintf("Budget not matched for %s.", paste(unmatched, collapse = ", ")), call. = FALSE)
   out <- list()
   for (k in seq_along(schedules)) {
     nm <- names(schedules)[k]; s <- schedules[[k]]
@@ -100,7 +123,8 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
     for (rep in seq_len(R)) {
       t0 <- Sys.time()
       panel <- simulate_panel_schedule(s, N, pt$beta, pt$alpha, pt$delta, params$tau_beta, params$tau_alpha,
-                                       params$tau_logdelta, params$rho, pt$kappa, master_seed, k, rep)
+                                       params$tau_logdelta, params$rho, pt$kappa, master_seed, k, rep,
+                                       n_reg = n_regs[[nm]])
       per <- panel[!duplicated(panel$person), c("person", "alpha_true", "delta_true")]
       per <- per[order(per$person), ]
       truth_ind <- list(alpha = per$alpha_true, delta = per$delta_true)
@@ -110,6 +134,7 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
       seed <- as.integer((master_seed * 1000003 + k * 10007 + rep) %% 2147483647)
       base <- data.frame(cell_id = k, arm = nm, rep = rep, seed = seed, scheme = nm, N = N,
                          n_signals = nrow(panel) / N, n_occ = mean(tapply(panel$y == 1, panel$person, sum)),
+                         n_regular = if (is.null(n_regs[[nm]])) n_regular(s) else as.integer(n_regs[[nm]]),
                          stringsAsFactors = FALSE)
       rows <- env$fit_one(cfg, "M3", panel, truth_pop, truth_ind, NA_real_, base, mods, seed)
       out[[length(out) + 1]] <- rows
@@ -120,12 +145,16 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
   }
   fits <- do.call(rbind, out)
   structure(list(fits = fits, summary = .summarise_recovery(fits), params = params, schedules = schedules,
-                 N = N, R = R, master_seed = master_seed, call = match.call()), class = "ema_recovery")
+                 N = N, R = R, master_seed = master_seed, match = match, reference = reference,
+                 n_regular = vapply(names(schedules), function(nm) if (is.null(n_regs[[nm]])) n_regular(schedules[[nm]])
+                                    else as.integer(n_regs[[nm]]), integer(1)),
+                 call = match.call()), class = "ema_recovery")
 }
 
 .summarise_recovery <- function(fits) {
-  key <- unique(fits[, c("scheme", "rep", "converged_loc", "error")])
+  key <- unique(fits[, c("scheme", "rep", "converged_loc", "converged", "error")])
   key$ok <- as.logical(key$converged_loc) & !nzchar(key$error)
+  key$ok_strict <- as.logical(key$converged) & !nzchar(key$error)
   res <- list()
   for (s in unique(key$scheme)) {
     k <- key[key$scheme == s, ]
@@ -136,11 +165,17 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
     add <- function(measure, x) res[[length(res) + 1]] <<- data.frame(schedule = s, measure = measure,
       mean = mean(x), mcse = if (length(x) > 1) stats::sd(x) / sqrt(length(x)) else NA_real_, n = length(x))
     p <- mean(k$ok); add("convergence_rate", as.numeric(k$ok)); res[[length(res)]]$mcse <- sqrt(p * (1 - p) / nrow(k))
+    p2 <- mean(k$ok_strict); add("convergence_rate_strict (secondary)", as.numeric(k$ok_strict))
+    res[[length(res)]]$mcse <- sqrt(p2 * (1 - p2) / nrow(k))
     for (e in c("alpha_spearman", "logdelta_spearman", "alpha_ind_coverage", "logdelta_ind_coverage")) add(e, val(e))
-    rc <- fits$estimate[fits$scheme == s & fits$estimand == "ridge_mean_person_cor"]
-    rr <- fits$rep[fits$scheme == s & fits$estimand == "ridge_mean_person_cor"]
-    rc <- rc[rr %in% k$rep[k$ok]]
-    if (length(rc)) add("ridge_mean_person_cor (converged fits)", rc)
+    # ridge: population posterior correlation of (mu_alpha, mu_logdelta), the H3 measure of Study 2, and the
+    # mean person-level posterior correlation; both over converged fits (audit 2026-12-09, I2)
+    for (e in c("ridge_cor_mu", "ridge_mean_person_cor")) {
+      rc <- fits$estimate[fits$scheme == s & fits$estimand == e]
+      rr <- fits$rep[fits$scheme == s & fits$estimand == e]
+      rc <- rc[rr %in% k$rep[k$ok]]
+      if (length(rc)) add(paste0(e, " (converged fits)"), rc)
+    }
   }
   do.call(rbind, res)
 }

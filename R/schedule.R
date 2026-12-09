@@ -20,13 +20,18 @@
 #' @param night_decay If `TRUE` (default) the effect of a consequence keeps decaying overnight in clock time.
 #'   If `FALSE` the night is removed from the time axis (no forgetting during sleep).
 #' @param opportunity Probability in (0, 1] that a regular prompt is answered and finds the person in the
-#'   choice situation. Implemented by independent thinning of regular prompts; event-triggered prompts are
-#'   always kept (see Details).
+#'   choice situation. Implemented by independent thinning of regular prompts.
+#' @param probe_opportunity Probability in (0, 1] that an event-triggered prompt is answered and finds the
+#'   person in the choice situation (default: the same as `opportunity`). A thinned probe does not happen and
+#'   carries no choice. Set it to 1 to reproduce the source study, where every probe was answered.
 #' @param times For `type = "custom"`: prompt times in hours from the start of the study (clock time).
 #' @param label Optional name shown in reports.
-#' @details Event-triggered prompts are scheduled by the frozen generator of the source study, which does not
-#'   know the waking window. Probes falling outside the window are kept, and their share is reported by
-#'   [check_design()]. Missed prompts are modelled as "no choice opportunity" (thinning). A missed prompt at
+#' @details Event-triggered prompts are scheduled by the event loop of the source study's generator (a
+#'   planner copy that adds `probe_opportunity`; identical to the frozen generator when it is 1), which does
+#'   not know the waking window. Probes falling outside the window are kept, and their share, measured in
+#'   clock time from the triggering prompt, is reported by [check_design()]. With `night_decay = FALSE` a probe
+#'   that would fall after the end of the window is placed at the start of the next waking window on the
+#'   decay axis; it still counts as outside the window. Missed prompts are modelled as "no choice opportunity" (thinning). A missed prompt at
 #'   which the behaviour did occur unrecorded is outside the model (regime R2 of the source study).
 #' @return An object of class `ema_schedule`.
 #' @examples
@@ -34,10 +39,14 @@
 #' ema_schedule(days = 14, prompts_per_day = 5, type = "stratified", probe_lag = 0.25)
 #' @export
 ema_schedule <- function(days, prompts_per_day, window = c(9, 21), type = "fixed", probe_lag = NULL,
-                         night_decay = TRUE, opportunity = 1, times = NULL, label = NULL) {
+                         night_decay = TRUE, opportunity = 1, probe_opportunity = opportunity, times = NULL,
+                         label = NULL) {
   type <- match.arg(type, .types_day)
   if (!is.numeric(opportunity) || length(opportunity) != 1 || opportunity <= 0 || opportunity > 1)
     stop("`opportunity` must be one number in (0, 1]", call. = FALSE)
+  if (!is.numeric(probe_opportunity) || length(probe_opportunity) != 1 || probe_opportunity <= 0 ||
+      probe_opportunity > 1)
+    stop("`probe_opportunity` must be one number in (0, 1]", call. = FALSE)
   if (!is.null(probe_lag) && (!is.numeric(probe_lag) || length(probe_lag) != 1 || probe_lag <= 0))
     stop("`probe_lag` must be NULL or one positive number of hours", call. = FALSE)
   if (type == "custom") {
@@ -59,7 +68,7 @@ ema_schedule <- function(days, prompts_per_day, window = c(9, 21), type = "fixed
   if (is.null(label)) label <- paste0(type, if (!is.null(probe_lag)) sprintf("+probe%gh", probe_lag) else "")
   structure(list(days = days, prompts_per_day = prompts_per_day, window = window, type = type,
                  probe_lag = probe_lag, night_decay = night_decay, opportunity = opportunity,
-                 times = times, label = label, unit = "hours"),
+                 probe_opportunity = probe_opportunity, times = times, label = label, unit = "hours"),
             class = "ema_schedule")
 }
 
@@ -78,10 +87,13 @@ ema_schedule <- function(days, prompts_per_day, window = c(9, 21), type = "fixed
 #' @export
 ema_schedule_paper <- function(scheme, T, dt = 1, pair_gap = NULL) {
   scheme <- match.arg(scheme, c("fixed", "jitter", "random", "twolag", "eventcont", "paired"))
+  if (scheme == "paired" && is.null(pair_gap))
+    stop("`scheme = \"paired\"` needs `pair_gap` (the source study used 8 * dt / (delta * dt))", call. = FALSE)
   probe <- switch(scheme, twolag = 2.5 * dt, eventcont = 0.2 * dt, NULL)
   structure(list(days = NA_real_, prompts_per_day = NA_real_, window = c(NA_real_, NA_real_), type = "paper",
                  scheme = scheme, T = T, dt = dt, pair_gap = pair_gap, probe_lag = probe, night_decay = TRUE,
-                 opportunity = 1, times = NULL, label = paste0("paper:", scheme), unit = "dt"),
+                 opportunity = 1, probe_opportunity = 1, times = NULL, label = paste0("paper:", scheme),
+                 unit = "dt"),
             class = "ema_schedule")
 }
 
@@ -139,7 +151,9 @@ mean_gap <- function(schedule) {
 #' thinning, and returns times on the decay axis.
 #'
 #' @param schedule An `ema_schedule`.
-#' @param n_reg Optional: keep only the first `n_reg` scheduled regular prompts (budget matching).
+#' @param n_reg Optional number of scheduled regular prompts (budget matching): the first `n_reg` prompts of
+#'   the schedule, adding days at the end when `n_reg` exceeds the prompts of the defined days (not possible
+#'   for `custom`).
 #' @return Numeric vector of prompt times.
 #' @export
 schedule_times <- function(schedule, n_reg = NULL) {
@@ -148,6 +162,7 @@ schedule_times <- function(schedule, n_reg = NULL) {
     Tn <- if (is.null(n_reg)) s$T else n_reg
     return(frozen_fn("make_times")(Tn, s$dt, s$scheme, pair_gap = s$pair_gap))
   }
+  if (!is.null(n_reg) && s$type != "custom") s$days <- .days_for(s, n_reg)
   t <- .clock_times(s)
   if (!is.null(n_reg)) t <- t[seq_len(min(length(t), n_reg))]
   if (s$opportunity < 1) t <- t[stats::runif(length(t)) < s$opportunity]
@@ -165,7 +180,15 @@ print.ema_schedule <- function(x, ...) {
   else cat(sprintf("Schedule '%s': %d days x %d prompts/day, window %g:00-%g:00, type %s\n", x$label, x$days,
                    x$prompts_per_day, x$window[1], x$window[2], x$type))
   if (!is.null(x$probe_lag)) cat(sprintf("  event-triggered prompt %g h after each reported occurrence\n", x$probe_lag))
-  cat(sprintf("  opportunity (answered and in the situation): %g; overnight decay: %s\n", x$opportunity,
+  cat(sprintf("  opportunity (answered and in the situation): %g%s; overnight decay: %s\n", x$opportunity,
+              if (!is.null(x$probe_lag)) sprintf(" (event-triggered prompts: %g)", .probe_opp(x)) else "",
               if (isTRUE(x$night_decay)) "yes" else "no"))
   invisible(x)
 }
+
+# probe_opportunity of a schedule (objects made before the option existed default to 1, the source study).
+.probe_opp <- function(s) if (is.null(s$probe_opportunity)) 1 else s$probe_opportunity
+
+# Number of days a day schedule needs to hold n_reg scheduled regular prompts (budget matching may lengthen
+# a study; audit 2026-12-09, finding B2).
+.days_for <- function(s, n_reg) max(s$days, ceiling(n_reg / s$prompts_per_day))

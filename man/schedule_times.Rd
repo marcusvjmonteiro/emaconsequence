@@ -7,7 +7,9 @@ schedule_times(schedule, n_reg = NULL)
 }
 \arguments{
 \item{schedule}{An \code{ema_schedule}.}
-\item{n_reg}{Optional: keep only the first \code{n_reg} scheduled regular prompts (budget matching).}
+\item{n_reg}{Optional number of scheduled regular prompts (budget matching): the first \code{n_reg} prompts of
+  the schedule, adding days at the end when \code{n_reg} exceeds the prompts of the defined days (not possible
+  for \code{custom}).}
 }
 \description{
 Draws one realisation of the schedule (random types use the current RNG stream), applies the opportunity

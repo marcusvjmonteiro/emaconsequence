@@ -7,8 +7,9 @@ test_that("person_info matches the Python oracle", {
   for (f in fx) {
     pi <- person_info(unlist(f$time), unlist(f$y), unlist(f$mark), f$beta, f$alpha, f$delta)
     ref <- matrix(unlist(f$info), 3, 3, byrow = TRUE)
-    rel <- max(abs(unname(pi$info) - ref)) / max(abs(ref))
-    rs <- max(abs(pi$score - unlist(f$score))) / max(1, max(abs(unlist(f$score))))
+    # metric of specification E1, section 7: abs error <= 1e-10 * max(1, abs(reference)), elementwise
+    rel <- max(abs(unname(pi$info) - ref) / pmax(1, abs(ref)))
+    rs <- max(abs(pi$score - unlist(f$score)) / pmax(1, abs(unlist(f$score))))
     worst <- max(worst, rel, rs)
   }
   expect_lt(worst, 1e-10)

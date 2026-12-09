@@ -54,7 +54,9 @@
 #' @param n_persons Simulated persons per budget and grid point.
 #' @inheritParams check_design
 #' @return An object of class `ema_budget` with `curve` (one row per point and budget) and `needed`
-#'   (interpolated budget per point; `NA` when the target is not reached within the largest budget).
+#'   (interpolated budget per point; `NA` when the target is not reached within the largest budget;
+#'   `at_or_below = TRUE` when it is already reached at the smallest budget, so the budget needed is at most
+#'   that one).
 #' @details This is an approximation: it treats the population distribution as known, ignores
 #'   non-convergence and the non-normality of the posterior. In the one cell of the source study where it
 #'   was checked against full Bayesian fits (Study 1), it was optimistic by about 0.05 in Spearman. The
@@ -71,20 +73,21 @@ prompts_needed <- function(schedule, params, budgets = c(7, 14, 21, 28, 42, 56, 
   if (schedule$type == "custom") stop("prompts_needed() needs a schedule with a length (days or T)", call. = FALSE)
   budgets <- sort(unique(budgets))
   grid <- m3_grid(params, grid_n)
-  set.seed(seed)
   rows <- list()
-  for (i in seq_len(nrow(grid))) for (B in budgets) {
+  .with_seed(seed, for (i in seq_len(nrow(grid))) for (B in budgets) {
     s <- schedule
     if (s$type == "paper") s$T <- B else s$days <- B
     r <- .laplace_point(s, grid[i, ], params, n_persons)
     rows[[length(rows) + 1]] <- data.frame(point = grid$point[i], budget = B, t(r))
-  }
+  })
   curve <- do.call(rbind, rows)
   needed <- do.call(rbind, lapply(split(curve, curve$point), function(cc) {
     cc <- cc[order(cc$prompts), ]
     pr <- .cross(cc$prompts, cc$spearman_alpha, target)
     bd <- if (is.na(pr)) NA_real_ else exp(stats::approx(log(cc$prompts), log(cc$budget), log(pr), rule = 2)$y)
-    data.frame(point = cc$point[1], prompts_for_target = pr, budget_for_target = bd)
+    # reached already at the smallest budget: the needed budget is at most that one (audit, M3)
+    data.frame(point = cc$point[1], prompts_for_target = pr, budget_for_target = bd,
+               at_or_below = is.finite(cc$spearman_alpha[1]) && cc$spearman_alpha[1] >= target)
   }))
   structure(list(curve = curve, needed = needed, target = target, grid = grid, params = params,
                  schedule = schedule, n_persons = n_persons, seed = seed,

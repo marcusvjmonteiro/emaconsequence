@@ -15,7 +15,8 @@ m3_elicit(p0, p1, half_life, kappa, p1_spread = NULL, half_life_spread = NULL, p
   \eqn{\delta = \log 2 / h} (per hour).}
 \item{kappa}{Proportion of occurrences of the target behaviour that are followed by the consequence, in (0, 1].}
 \item{p1_spread,half_life_spread,p0_spread}{Optional \code{c(low, high)}: the range holding 90\% of people, at the
-  population values of the other quantities. Converted to the person-level SDs \eqn{\tau_\alpha},
+  population values of the other quantities (for \code{p1_spread}, at the value of \code{p0} given; when \code{p0} is a
+  range, the conversion is done once, at \code{p0} as given, not per grid point). Converted to the person-level SDs \eqn{\tau_\alpha},
   \eqn{\tau_{\log\delta}}, \eqn{\tau_\beta}. If \code{NULL}, the values of the source study are used
   (0.25, 0.5, 0.2).}
 \item{rho}{Correlation between person-level \eqn{\alpha} and \eqn{\log\delta}.}

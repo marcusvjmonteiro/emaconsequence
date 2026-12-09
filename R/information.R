@@ -9,7 +9,9 @@
 
 #' Simulate one person's history under a schedule
 #'
-#' Thin wrapper around the frozen generator of the source study (`simulate_person`, tag study2-v1).
+#' Uses the event loop of the frozen generator of the source study (`simulate_person`, tag study2-v1), in a
+#' planner copy that adds the thinning of event-triggered prompts (`probe_opportunity`); with
+#' `probe_opportunity = 1` it is identical to the frozen generator.
 #'
 #' @param schedule An `ema_schedule`.
 #' @param beta,alpha,delta,kappa Model-scale values (`delta` per time unit of the schedule).
@@ -18,8 +20,8 @@
 #' @export
 simulate_history <- function(schedule, beta, alpha, delta, kappa, n_reg = NULL) {
   times <- schedule_times(schedule, n_reg)
-  frozen_fn("simulate_person")(list(beta = beta, alpha = alpha, delta = delta, kappa = kappa, hbar = Inf), times,
-                               extra_lag = schedule$probe_lag)
+  .simulate_person_po(list(beta = beta, alpha = alpha, delta = delta, kappa = kappa, hbar = Inf), times,
+                      extra_lag = schedule$probe_lag, probe_opportunity = .probe_opp(schedule))
 }
 
 #' Per-prompt quantities of the information calculus for one history
@@ -40,6 +42,7 @@ signal_terms <- function(time, y, mark, beta, alpha, delta) {
   } else {
     s0 <- s1 <- s2 <- numeric(n)
   }
+  if (!n) return(list(L = numeric(0), p = numeric(0), g = matrix(0, 0, 3), s0 = s0, s1 = s1, s2 = s2))
   L <- beta + alpha * s0
   p <- stats::plogis(L)
   g <- cbind(1, s0, -alpha * delta * s1)
@@ -52,11 +55,15 @@ signal_terms <- function(time, y, mark, beta, alpha, delta) {
 #' @return A list with `info` (3 x 3), `score` (length 3) and the per-prompt `terms`.
 #' @export
 person_info <- function(time, y, mark, beta, alpha, delta) {
+  nm <- c("beta", "alpha", "logdelta")
+  if (!length(time))   # a person with no answered prompt carries no information (audit 2026-12-09, I10)
+    return(list(info = matrix(0, 3, 3, dimnames = list(nm, nm)), score = numeric(3),
+                terms = signal_terms(time, y, mark, beta, alpha, delta)))
   st <- signal_terms(time, y, mark, beta, alpha, delta)
   w <- st$p * (1 - st$p)
   info <- crossprod(st$g * w, st$g)
   score <- drop(crossprod(st$g, y - st$p))
-  dimnames(info) <- list(c("beta", "alpha", "logdelta"), c("beta", "alpha", "logdelta"))
+  dimnames(info) <- list(nm, nm)
   list(info = info, score = score, terms = st)
 }
 
@@ -73,11 +80,13 @@ person_info <- function(time, y, mark, beta, alpha, delta) {
     r <- simulate_history(schedule, pt$beta, pt$alpha, pt$delta, pt$kappa, n_reg)
     st <- signal_terms(r$time, r$y, r$mark, pt$beta, pt$alpha, pt$delta)
     w <- st$p * (1 - st$p)
-    infos[h, , ] <- crossprod(st$g * w, st$g)
+    infos[h, , ] <- if (nrow(r)) crossprod(st$g * w, st$g) else 0
     nsig[h] <- nrow(r); nocc[h] <- sum(r$y == 1); ncons[h] <- sum(r$y == 1 & r$mark == 1)
     nprobe[h] <- sum(r$is_extra)
     if (nprobe[h] > 0 && schedule$type %in% .types_day && schedule$type != "custom") {
-      ck <- .clock_from_axis(schedule, r$time[r$is_extra]) %% 24
+      # clock time of the probe = clock time of the triggering regular prompt + lag (audit 2026-12-09, I5:
+      # mapping the probe itself back from the no-night axis hid probes that fall after the window)
+      ck <- (.clock_from_axis(schedule, r$time[r$is_extra] - schedule$probe_lag) + schedule$probe_lag) %% 24
       nprobe_out[h] <- sum(ck < schedule$window[1] | ck > schedule$window[2])
     }
     m <- st$s0 > 0
@@ -121,18 +130,27 @@ person_info <- function(time, y, mark, beta, alpha, delta) {
 # Same rule as calibrate_T of the source study: the smallest n_reg with mean signals >= target. Without probes
 # the expectation is n_reg * opportunity exactly. With probes: one simulated pass at the full schedule gives the
 # ratio signals / n_reg, the search starts from the implied value and steps by one prompt.
+# Two-sided since audit 2026-12-09 (B2): a schedule can be shortened or lengthened (more days, or a larger T
+# for paper schedules). Custom schedules cannot be lengthened. The result carries attribute "matched".
 .calibrate_n_reg <- function(schedule, pt, target, n_hist = 200) {
   n_full <- n_regular(schedule)
-  if (is.null(schedule$probe_lag)) return(min(n_full, ceiling(target / schedule$opportunity - 1e-9)))
+  n_max <- if (schedule$type == "custom") n_full else max(n_full, 20L * ceiling(target))
+  done <- function(n, ok) structure(as.integer(n), matched = ok)
+  if (is.null(schedule$probe_lag)) {
+    n <- ceiling(target / schedule$opportunity - 1e-9)
+    return(done(min(n, n_max), n <= n_max))
+  }
   mean_sig <- function(n) mean(vapply(seq_len(n_hist), function(i)
     nrow(simulate_history(schedule, pt$beta, pt$alpha, pt$delta, pt$kappa, n)), numeric(1)))
   m_full <- mean_sig(n_full)
-  if (m_full < target) return(n_full)
-  n <- min(n_full, max(1L, as.integer(round(n_full * target / m_full))))
+  n <- min(n_max, max(1L, as.integer(round(n_full * target / max(m_full, 1e-9)))))
   if (mean_sig(n) >= target) {
     while (n > 1L && mean_sig(n - 1L) >= target) n <- n - 1L
-  } else {
-    repeat { n <- n + 1L; if (n >= n_full || mean_sig(n) >= target) break }
+    return(done(n, TRUE))
   }
-  n
+  repeat {
+    if (n >= n_max) return(done(n_max, mean_sig(n_max) >= target))
+    n <- n + 1L
+    if (mean_sig(n) >= target) return(done(n, TRUE))
+  }
 }

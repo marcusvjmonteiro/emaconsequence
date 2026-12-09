@@ -36,38 +36,52 @@
 # Half-life precision factor; above 100 the half-life is not estimable in any practical sense.
 .hl <- function(x) ifelse(is.na(x), "NA", ifelse(x > 100, ">100", formatC(x, format = "f", digits = 2)))
 
+# Region and load message, one line per schedule (audit 2026-12-09, I4). `region` has columns schedule,
+# inside_validated_box, load. Wording of C4 as fixed in specification E1, section 4.1 (M1: symbols restored).
 .region_message <- function(region) {
-  out <- sum(!region$inside_validated_box)
   msg <- character()
-  if (out > 0) msg <- c(msg, sprintf(paste(
-    "%d of %d grid points lie outside the parameter box of the paper's analytic validation",
-    "(delta*gap in [0.25, 1], kappa in [0.4, 1], beta in [-1.5, 0.5], alpha in [0.5, 1.5]); rows marked",
-    "\"extrapolation\": computed with the same model, not validated by the paper's checks."), out, nrow(region)))
-  msg <- c(msg, sprintf(paste(
-    "Load index alpha*kappa/(delta*gap) over the grid: %s to %s. Post hoc summary from a grid of 81 cells; in",
-    "that grid and in 16 new cells, event-triggered probes never lost to a fixed schedule when load < 2. Load >= 2",
-    "is not a failure prediction. The index ignores beta."), .fmt(min(region$load), 2), .fmt(max(region$load), 2)))
-  msg
+  for (s in unique(region$schedule)) {
+    r <- region[region$schedule == s, ]
+    out <- sum(!r$inside_validated_box)
+    msg <- c(msg, sprintf("%s: %d of %d grid points outside the validated box; load index %s to %s%s.", s, out,
+                          nrow(r), .fmt(min(r$load), 2), .fmt(max(r$load), 2),
+                          if (any(r$load < 0)) " (negative because alpha < 0: the index is not defined there)" else ""))
+  }
+  c(msg, paste(
+    "Validated box of the paper's analytic checks: delta*gap in [0.25, 1], kappa in [0.4, 1], beta in [-1.5, 0.5],",
+    "alpha in [0.5, 1.5]; gap = mean interval between answered prompts within the day."),
+    paste0("Rows marked ", .sym("\u2020", "+"), ": ", .extrap_label, "."),
+    paste(
+    "Load index alpha*kappa/(delta*gap): post hoc summary from a grid of 81 cells; in that grid and in 16 new",
+    sprintf("cells, event-triggered probes never lost to a fixed schedule when load < 2. Load %s 2 is not a failure",
+            .sym("\u2265", ">=")), sprintf("prediction. The index ignores %s.", .sym("\u03b2", "beta"))))
 }
 
+# Symbols with an ASCII fallback for locales without UTF-8.
+.utf8 <- function() isTRUE(l10n_info()[["UTF-8"]])
+.sym <- function(u, a) if (.utf8()) u else a
+.dagger <- function(x) ifelse(x, .sym("\u2020", "+"), "")
+
 #' @export
-print.ema_check <- function(x, ...) {
+print.ema_check <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
   t <- x$table
-  cat("Design check (analytic; ", x$n_hist, " simulated histories per point)\n\n", sep = "")
-  .header(x$params)
+  if (.header_) {
+    cat("Design check (analytic; ", x$n_hist, " simulated histories per point)\n\n", sep = "")
+    .header(x$params)
+  }
   for (s in unique(t$schedule)) {
     k <- t[t$schedule == s, ]
-    cat(sprintf("%s  [evidence: %s]\n", s, k$evidence[1]))
-    if (any(!k$identified)) cat(sprintf("  NOT IDENTIFIED at %d of %d points (reciprocal condition < 1e-8).\n",
-                                        sum(!k$identified), nrow(k)))
-    if (any(k$single_lag, na.rm = TRUE)) cat(paste(
-      "  All consequences are seen at a single lag: alpha and delta cannot be separated (Prop. 1).\n"))
+    cat(sprintf("%s%s  [evidence: %s]\n", s, if (any(k$extrapolation)) paste0(" ", .dagger(TRUE)) else "", k$evidence[1]))
     d <- x$schedules[[s]]$days
     cat(sprintf("  answered prompts/person %s%s; occurrences/person %s; consequences/person %s (10th pct %s)\n",
                 .fmt(mean(k$prompts), 1),
                 if (is.finite(d) && mean(k$probes) > 0) sprintf(" (of which event-triggered %s, %s per day)",
                   .fmt(mean(k$probes), 1), .fmt(mean(k$probes) / d, 1)) else "",
                 .fmt(mean(k$occurrences), 1), .fmt(mean(k$consequences), 1), .fmt(min(k$consequences_p10), 0)))
+    if (any(!k$identified)) cat(sprintf("  NOT IDENTIFIED at %d of %d points (reciprocal condition < 1e-8).\n",
+                                        sum(!k$identified), nrow(k)))
+    if (any(k$single_lag, na.rm = TRUE)) cat(paste(
+      "  All consequences are seen at a single lag: alpha and delta cannot be separated (Prop. 1).\n"))
     if (any(is.finite(k$ceiling_p)))
       cat(sprintf("  mean choice probability within half a half-life after a consequence: %s to %s\n",
                   .fmt(min(k$ceiling_p, na.rm = TRUE), 2), .fmt(max(k$ceiling_p, na.rm = TRUE), 2)))
@@ -79,49 +93,65 @@ print.ema_check <- function(x, ...) {
       "  %s of event-triggered prompts fall outside the waking window: the burden and the information of this design are overstated.\n",
       paste0(round(100 * max(k$probe_outside_share, na.rm = TRUE)), "%")))
   }
-  m <- .region_message(t[!duplicated(t$point), ])
-  if (length(m)) cat("\n", paste(strwrap(m, prefix = "  "), collapse = "\n"), "\n", sep = "")
+  if (.region_) .print_region(t)
   invisible(x)
 }
 
+.print_region <- function(region) {
+  m <- .region_message(region)
+  cat("\n", paste(vapply(m, function(z) paste(strwrap(z, prefix = "  "), collapse = "\n"), ""), collapse = "\n"),
+      "\n", sep = "")
+}
+
 #' @export
-print.ema_comparison <- function(x, ...) {
+print.ema_comparison <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
   t <- x$table
   cat(sprintf("Schedule comparison (analytic, per person; matched on %s prompts; reference: %s)\n",
               x$match, x$reference))
   cat(sprintf("%d grid point(s), %d histories each, %d bootstrap resamples\n\n", nrow(x$grid), x$n_hist, x$n_boot))
-  .header(x$params)
+  if (.header_) .header(x$params)
+  rng <- function(v, d = 3) if (all(!is.finite(v))) "NA" else
+    paste0(.fmt(min(v, na.rm = TRUE), d), "-", .fmt(max(v, na.rm = TRUE), d), if (any(!is.finite(v))) " (NA)" else "")
   agg <- do.call(rbind, lapply(split(t, t$schedule), function(k) data.frame(
-    schedule = k$schedule[1], prompts = .fmt(mean(k$prompts), 1),
-    se_alpha = paste0(.fmt(min(k$se_alpha)), "-", .fmt(max(k$se_alpha))),
-    rel_se_alpha = paste0(.fmt(min(k$rel_se_alpha), 2), "-", .fmt(max(k$rel_se_alpha), 2)),
+    schedule = paste0(k$schedule[1], .dagger(any(k$extrapolation))),
+    regular = paste0(min(k$n_regular), if (max(k$n_regular) > min(k$n_regular)) paste0("-", max(k$n_regular)) else "",
+                     if (!all(k$matched)) " (UNMATCHED)" else ""),
+    days = if (all(is.na(k$days_run))) "-" else rng(k$days_run, 1),
+    prompts = .fmt(mean(k$prompts), 1),
+    se_alpha = rng(k$se_alpha),
+    se_alpha_tau = rng(k$se_alpha_over_tau, 2),
+    rel_se_alpha = rng(k$rel_se_alpha, 2),
     halflife_x = paste0(.hl(min(k$halflife_factor)), "-", .hl(max(k$halflife_factor))),
     probes = .fmt(mean(k$probes), 1),
     cor = .fmt(mean(k$cor_alpha_logdelta), 2), CV = .fmt(mean(k$CV), 2),
     worst_loss = .fmt(max(k$loss_vs_best), 2), evidence = k$evidence[1])))
-  agg <- agg[match(x$robust$schedule, agg$schedule), ]
+  agg <- agg[match(x$robust$schedule, sub("(\u2020|\\+)$", "", agg$schedule)), ]
   print(agg, row.names = FALSE, right = FALSE)
-  cat("\nRanges are over the grid. halflife_x: the half-life is known within a factor exp(SE(log delta));\n")
+  cat("\nRanges are over the grid. regular/days: scheduled regular prompts and days after budget matching.\n")
+  cat("se_alpha_tau = SE(alpha) / between-person SD of alpha: near or above 1, persons cannot be told apart on alpha.\n")
+  cat("halflife_x: the half-life is known within a factor exp(SE(log delta));\n")
   cat("\">100\" means the half-life is not estimable with that schedule at some point of the grid.\n")
   cat(sprintf("Robust choice (smallest worst-case SE(alpha) relative to the best schedule at each point): %s\n",
               x$robust_choice))
-  if (any(x$table$extrapolation)) cat("Some rows are outside the validated region or use a schedule type without evidence: see $table$extrapolation.\n")
+  if (any(!x$table$matched)) cat("UNMATCHED: some schedules could not reach the reference budget; their SEs are at a different budget.\n")
+  if (any(x$robust$not_identified_points > 0)) cat(sprintf("Not identified at some points (infinite loss there): %s\n",
+    paste(x$robust$schedule[x$robust$not_identified_points > 0], collapse = ", ")))
   if (length(unique(x$orderings$ordering)) > 1)
     cat("The ordering of schedules changes across the grid; see $orderings and $table.\n")
-  m <- .region_message(x$region)
-  if (length(m)) cat("\n", paste(strwrap(m, prefix = "  "), collapse = "\n"), "\n", sep = "")
+  if (.region_) .print_region(x$region)
   invisible(x)
 }
 
 #' @export
-print.ema_budget <- function(x, ...) {
+print.ema_budget <- function(x, ..., .header_ = TRUE) {
   cat(sprintf("Predicted reliability (approximate; %d simulated persons per budget and point)\n\n", x$n_persons))
-  .header(x$params)
+  if (.header_) .header(x$params)
   cat(sprintf("Target Spearman for alpha: %.2f\n\n", x$target))
   n <- x$needed
   for (i in seq_len(nrow(n))) cat(sprintf("  point %d: %s\n", n$point[i],
     if (is.na(n$budget_for_target[i])) "target not reached within the budgets evaluated" else
-      sprintf("about %s %s (%s answered prompts per person)", .fmt(n$budget_for_target[i], 0), x$unit,
+      sprintf("%s %s %s (%s answered prompts per person)",
+              if (isTRUE(n$at_or_below[i])) "at most" else "about", .fmt(n$budget_for_target[i], 0), x$unit,
               .fmt(n$prompts_for_target[i], 0))))
   cat("  (Predictions for log delta are in $curve; they are less validated than those for alpha.)\n")
   cat("\n", paste(strwrap(x$calibration_note, prefix = "  "), collapse = "\n"), "\n", sep = "")
@@ -130,7 +160,10 @@ print.ema_budget <- function(x, ...) {
 
 #' @export
 print.ema_recovery <- function(x, ...) {
-  cat(sprintf("Simulated recovery (full Bayesian fits; N = %d, %d replication(s) per schedule)\n\n", x$N, x$R))
+  cat(sprintf("Simulated recovery (full Bayesian fits; N = %d, %d replication(s) per schedule)\n", x$N, x$R))
+  if (!is.null(x$n_regular)) cat(sprintf("Matched on %s prompts (reference %s); regular prompts: %s\n", x$match,
+    x$reference, paste(names(x$n_regular), x$n_regular, sep = " ", collapse = ", ")))
+  cat("\n")
   s <- x$summary
   s$value <- paste0(.fmt(s$mean), " (MCSE ", .fmt(s$mcse), ")")
   print(stats::reshape(s[, c("schedule", "measure", "value")], idvar = "measure", timevar = "schedule",
@@ -206,4 +239,40 @@ plot.ema_budget <- function(x, ...) {
 run_app <- function(...) {
   if (!requireNamespace("shiny", quietly = TRUE)) stop("run_app() needs the package shiny", call. = FALSE)
   shiny::runApp(system.file("shiny", package = "emaconsequence", mustWork = TRUE), ...)
+}
+
+#' Full planner report in the order of the specification
+#'
+#' Prints, in order: model assumptions; counts; identification and ceiling; schedule comparison; budget; and
+#' the validation status and region check. Any of the three inputs can be `NULL`.
+#'
+#' @param check An `ema_check` from [check_design()].
+#' @param comparison An `ema_comparison` from [compare_schedules()].
+#' @param budget An `ema_budget` from [prompts_needed()].
+#' @return The inputs, invisibly, as a list.
+#' @export
+ema_report <- function(check = NULL, comparison = NULL, budget = NULL) {
+  first <- Filter(Negate(is.null), list(check, comparison, budget))
+  if (!length(first)) stop("give at least one of check, comparison, budget", call. = FALSE)
+  cat("== 1. Model assumptions ==\n"); .header(first[[1]]$params)
+  if (!is.null(check)) {
+    cat("== 2-3. Counts, identification and ceiling (analytic) ==\n")
+    print(check, .header_ = FALSE, .region_ = FALSE); cat("\n")
+  }
+  if (!is.null(comparison)) {
+    cat("== 4. Schedule comparison (analytic) ==\n")
+    print(comparison, .header_ = FALSE, .region_ = FALSE); cat("\n")
+  }
+  if (!is.null(budget)) {
+    cat("== 5. Budget (approximate) ==\n")
+    print(budget, .header_ = FALSE); cat("\n")
+  }
+  cat("== 6. Validation status and region ==\n")
+  src <- if (!is.null(comparison)) comparison else check
+  if (!is.null(src)) {
+    tb <- src$table
+    for (s in unique(tb$schedule)) cat(sprintf("  %s: %s\n", s, tb$evidence[tb$schedule == s][1]))
+    .print_region(if (!is.null(comparison)) comparison$region else check$table)
+  }
+  invisible(list(check = check, comparison = comparison, budget = budget))
 }
