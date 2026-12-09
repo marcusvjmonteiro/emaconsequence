@@ -70,7 +70,7 @@ event loop is identical to the frozen generator in that case (test `test-audit-f
 
 Layer 2b predictions (`prompts_needed()`, Study 2 truth: beta = -0.5, alpha = 1, delta = 0.5 per time unit,
 kappa = 0.7, tau = 0.2 / 0.25 / 0.5, rho = 0; 2000 simulated persons, seed 20261209; script
-`orc/v5_predict.R` of the source study's working directory) against the Spearman correlation of alpha observed in
+`planejador/V5_study2/v5_predict.R` of the source study) against the Spearman correlation of alpha observed in
 the 100 replications per scheme of Study 2 (100 people each; `converged_loc` rule; "all fits" counts a fit
 that did not converge as 0, as registered). The fifth comparison, Study 1 arm 2, was predicted 0.41 by the
 earlier Laplace code of the source study and observed 0.355; it was not recomputed with this package.
