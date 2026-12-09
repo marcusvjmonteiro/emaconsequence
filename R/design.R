@@ -1,0 +1,194 @@
+# Layers 1 and 2 (specification E1, sections 4.1-4.2).
+
+# Box of the analytic validation of the source study (C13g grid) and evidence status of each schedule type.
+.validated_box <- list(delta_dt = c(0.25, 1), kappa = c(0.4, 1), beta = c(-1.5, 0.5), alpha = c(0.5, 1.5))
+
+.evidence <- function(s) {
+  probe <- !is.null(s$probe_lag)
+  ty <- if (s$type == "paper") s$scheme else s$type
+  if (s$type == "paper") {
+    return(switch(ty,
+      fixed = "analytic + finite-sample (Studies 1-2)", random = "analytic + finite-sample (Study 2)",
+      eventcont = "analytic + finite-sample (Study 2)", twolag = "analytic + finite-sample (Studies 1-2)",
+      jitter = "analytic + finite-sample (Study 1)", paired = "not identified (Study 1, arm 1)"))
+  }
+  if (ty %in% c("stratified", "custom")) return("no evidence yet (computed with the same calculus)")
+  if (ty == "fixed" && probe) return("analytic + finite-sample at one cell (as eventcont/twolag, no night)")
+  if (ty == "random" && probe) return("analytic only (C13g G7, no night)")
+  if (ty %in% c("fixed", "random")) return("analytic + finite-sample at one cell (Study 2, no night)")
+  if (ty == "jitter") return("analytic (C13g, no night); finite-sample in Study 1")
+  "no evidence yet"
+}
+
+.region_flags <- function(grid, schedule) {
+  ddt <- grid$delta * mean_gap(schedule)
+  b <- .validated_box
+  inside <- ddt >= b$delta_dt[1] - 1e-9 & ddt <= b$delta_dt[2] + 1e-9 &
+    grid$kappa >= b$kappa[1] - 1e-9 & grid$kappa <= b$kappa[2] + 1e-9 &
+    grid$beta >= b$beta[1] - 1e-9 & grid$beta <= b$beta[2] + 1e-9 &
+    grid$alpha >= b$alpha[1] - 1e-9 & grid$alpha <= b$alpha[2] + 1e-9
+  data.frame(delta_dt = ddt, load = grid$alpha * grid$kappa / ddt, inside_validated_box = inside)
+}
+
+.as_schedule_list <- function(schedules) {
+  if (inherits(schedules, "ema_schedule")) schedules <- list(schedules)
+  if (!is.list(schedules) || !all(vapply(schedules, inherits, logical(1), "ema_schedule")))
+    stop("`schedules` must be an ema_schedule or a list of them", call. = FALSE)
+  nm <- names(schedules); if (is.null(nm)) nm <- rep("", length(schedules))
+  nm[nm == ""] <- vapply(schedules[nm == ""], function(s) s$label, character(1))
+  if (anyDuplicated(nm)) nm <- make.unique(nm)
+  names(schedules) <- nm
+  schedules
+}
+
+
+#' Layer 1: identification, counts, ceiling and region checks
+#'
+#' Fast checks of a design, at every point of the parameter grid.
+#'
+#' @param schedules An `ema_schedule` or a named list of them.
+#' @param params An `m3_params` object from [m3_elicit()].
+#' @param n_hist Simulated histories per schedule and grid point.
+#' @param grid_n Points per ranged quantity (see [m3_grid()]).
+#' @param seed Master seed; recorded in the result.
+#' @return An object of class `ema_check`, with a data frame `table` (one row per schedule and grid point).
+#' @details Columns of `table`:
+#'   * `prompts`, `occurrences`, `consequences`, `consequences_p10`: expected answered prompts,
+#'     occurrences of the target behaviour and consequences per person (mean; 10th percentile across
+#'     simulated persons for consequences), at the population values;
+#'   * `rcond`: reciprocal condition number of the scaled expected information of (beta, alpha, log delta);
+#'     `identified` is `rcond >= 1e-8` (threshold fixed in the specification);
+#'   * `single_lag`: TRUE when the lag dispersion of the (alpha, log delta) block is zero (Prop. 1 of the
+#'     source study: alpha and delta cannot be separated);
+#'   * `ceiling_p`: mean choice probability at prompts within half a half-life after a consequence;
+#'     `near_ceiling` is `ceiling_p > 0.9` (a reporting convention, fixed in the specification);
+#'   * `load`: post hoc load index alpha * kappa / (delta * mean gap); never used to choose a schedule;
+#'   * `inside_validated_box`: whether the point lies inside the parameter box of the analytic validation;
+#'   * `probe_outside_share`: share of event-triggered prompts falling outside the waking window.
+#' @examples
+#' \donttest{
+#' p <- m3_elicit(p0 = 0.38, p1 = 0.62, half_life = 1.4, kappa = 0.7)
+#' check_design(ema_schedule(14, 5, type = "stratified"), p, n_hist = 100)
+#' }
+#' @export
+check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1L) {
+  schedules <- .as_schedule_list(schedules)
+  stopifnot(inherits(params, "m3_params"))
+  grid <- m3_grid(params, grid_n)
+  set.seed(seed)
+  rows <- list()
+  for (nm in names(schedules)) {
+    s <- schedules[[nm]]
+    reg <- .region_flags(grid, s)
+    for (i in seq_len(nrow(grid))) {
+      pt <- grid[i, ]
+      ei <- .expected_info(s, pt, n_hist)
+      rows[[length(rows) + 1]] <- data.frame(
+        schedule = nm, point = pt$point, prompts = ei$signals, probes = ei$probes,
+        occurrences = ei$occurrences, consequences = ei$consequences, consequences_p10 = ei$consequences_p10,
+        rcond = .rcond_scaled(ei$I), identified = .rcond_scaled(ei$I) >= 1e-8,
+        single_lag = is.finite(ei$cv) && ei$cv < 1e-8,
+        ceiling_p = ei$ceiling_p, near_ceiling = is.finite(ei$ceiling_p) && ei$ceiling_p > 0.9,
+        load = reg$load[i], delta_dt = reg$delta_dt[i], inside_validated_box = reg$inside_validated_box[i],
+        probe_outside_share = ei$probe_outside_share, evidence = .evidence(s), stringsAsFactors = FALSE)
+    }
+  }
+  structure(list(table = do.call(rbind, rows), grid = grid, params = params, schedules = schedules,
+                 n_hist = n_hist, seed = seed, call = match.call()), class = "ema_check")
+}
+
+#' Layer 2: compare schedules by expected precision of person-level parameters
+#'
+#' For each schedule and each point of the parameter grid, computes the expected per-person Fisher
+#' information of (beta, alpha, log delta) by simulation, and from it the asymptotic standard errors, the
+#' alpha-delta ridge correlation, and the two levers of precision (exposure W and lag dispersion CV).
+#' Schedules are compared at equal expected answered prompts per person (default) or at equal scheduled
+#' regular prompts.
+#'
+#' @inheritParams check_design
+#' @param reference Name of the reference schedule for relative SEs (default: the first).
+#' @param match `"answered"` (equal expected answered prompts, the rule of the source study: schedules with
+#'   event-triggered prompts get fewer regular prompts) or `"regular"` (the probe is extra burden).
+#' @param n_boot Bootstrap resamples of histories for the intervals of the relative SE.
+#' @return An object of class `ema_comparison` with data frames `table` (one row per schedule and point) and
+#'   `robust` (worst-case relative SE of alpha per schedule over the grid), and the robust choice.
+#' @details The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that
+#'   point), over all grid points, is smallest (minimax relative loss). It is reported with the full table
+#'   because the ordering of schedules can change across the grid.
+#'
+#'   All quantities are asymptotic and per person ("analytic" in the reports): they do not include the
+#'   finite-sample behaviour of a Bayesian fit. Use [simulate_recovery()] for that.
+#' @examples
+#' \donttest{
+#' p <- m3_elicit(p0 = 0.38, p1 = 0.62, half_life = 1.4, kappa = 0.7)
+#' s <- list(fixed = ema_schedule(14, 5, type = "fixed"),
+#'           stratified = ema_schedule(14, 5, type = "stratified"))
+#' compare_schedules(s, p, n_hist = 100, n_boot = 50)
+#' }
+#' @export
+compare_schedules <- function(schedules, params, reference = NULL, match = c("answered", "regular"),
+                              n_hist = 400L, n_boot = 200L, grid_n = 3L, seed = 1L) {
+  match <- match.arg(match)
+  schedules <- .as_schedule_list(schedules)
+  stopifnot(inherits(params, "m3_params"))
+  if (is.null(reference)) reference <- names(schedules)[1]
+  if (!reference %in% names(schedules)) stop("`reference` must be one of the schedule names", call. = FALSE)
+  grid <- m3_grid(params, grid_n)
+  set.seed(seed)
+  rows <- list(); boots <- list()
+  for (i in seq_len(nrow(grid))) {
+    pt <- grid[i, ]
+    # budget: expected answered prompts of the reference schedule without probes
+    sref <- schedules[[reference]]
+    budget <- if (is.null(sref$probe_lag)) n_regular(sref) * sref$opportunity else
+      .expected_info(sref, pt, 100)$signals
+    for (nm in names(schedules)) {
+      s <- schedules[[nm]]
+      n_reg <- if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
+                                           n_regular(s) * s$opportunity != budget))
+        .calibrate_n_reg(s, pt, budget) else NULL
+      ei <- .expected_info(s, pt, n_hist, n_reg)
+      sc <- .se_cor(ei$I)
+      # bootstrap of SE(alpha) over histories
+      bs <- vapply(seq_len(n_boot), function(b) {
+        k <- sample.int(n_hist, n_hist, replace = TRUE)
+        .se_cor(apply(ei$infos[k, , , drop = FALSE], c(2, 3), mean))[["se_alpha"]]
+      }, numeric(1))
+      boots[[paste(i, nm)]] <- bs
+      rows[[length(rows) + 1]] <- data.frame(
+        schedule = nm, point = pt$point, n_regular = if (is.null(n_reg)) n_regular(s) else n_reg,
+        prompts = ei$signals, probes = ei$probes, consequences = ei$consequences,
+        se_alpha = sc[["se_alpha"]], se_logdelta = sc[["se_logdelta"]],
+        halflife_factor = exp(sc[["se_logdelta"]]), cor_alpha_logdelta = sc[["cor"]],
+        W = ei$W, CV = ei$cv, se_alpha_mcse = stats::sd(bs), evidence = .evidence(s),
+        stringsAsFactors = FALSE)
+    }
+  }
+  tab <- do.call(rbind, rows)
+  # relative SE against the reference, with percentile bootstrap intervals (independent histories)
+  tab$rel_se_alpha <- tab$rel_lo <- tab$rel_hi <- NA_real_
+  for (i in seq_len(nrow(grid))) {
+    ref <- boots[[paste(i, reference)]]
+    se_ref <- tab$se_alpha[tab$point == grid$point[i] & tab$schedule == reference]
+    for (nm in names(schedules)) {
+      j <- which(tab$point == grid$point[i] & tab$schedule == nm)
+      r <- boots[[paste(i, nm)]] / ref
+      tab$rel_se_alpha[j] <- tab$se_alpha[j] / se_ref
+      tab$rel_lo[j] <- unname(stats::quantile(r, 0.025, na.rm = TRUE))
+      tab$rel_hi[j] <- unname(stats::quantile(r, 0.975, na.rm = TRUE))
+    }
+  }
+  # ordering per point and minimax relative loss
+  tab$rank_alpha <- stats::ave(tab$se_alpha, tab$point, FUN = function(x) rank(x, ties.method = "min"))
+  tab$loss_vs_best <- stats::ave(tab$se_alpha, tab$point, FUN = function(x) x / min(x, na.rm = TRUE))
+  robust <- stats::aggregate(loss_vs_best ~ schedule, data = tab, FUN = max)
+  names(robust)[2] <- "worst_case_loss"
+  robust <- robust[order(robust$worst_case_loss), ]
+  orderings <- tapply(seq_len(nrow(tab)), tab$point, function(k)
+    paste(tab$schedule[k][order(tab$se_alpha[k])], collapse = " < "))
+  structure(list(table = tab, robust = robust, robust_choice = robust$schedule[1],
+                 orderings = data.frame(point = as.integer(names(orderings)), ordering = unname(orderings)),
+                 grid = grid, region = .region_flags(grid, schedules[[reference]]), params = params,
+                 schedules = schedules, reference = reference, match = match, n_hist = n_hist, n_boot = n_boot,
+                 seed = seed, call = match.call()), class = "ema_comparison")
+}

@@ -1,0 +1,9 @@
+source_repository: https://github.com/marcusvjmonteiro/ema-learning-forgetting-recovery
+tag: study2-v1
+commit: eb531276eeb9d6698a0ecd4c62b807f7529b7a49
+files (sha256, path in source repository):
+a9811c7634bfcf5481851d0ab6e58ce91c555b8f8e221d6539aca84b4d0c1c5e  R/m3_generator.R
+4a0eb5151ac80be9378bbc0e9986a517d330d6931ada50d7dbb479915da94ead  R/stan_data.R
+adfe1b0d497a9fe63270b38deae114ea7f4cc6f712faf5f79756424fd08982b9  R/fit_models.R
+d7dab92a1ed55f92dd5486da1bdc8792d1928b25005846d48ce68c7baf7cb332  R/pilot.R
+de0b48146f3d32f4d863c45b59666fd905cf186f8fc8a35d780375cbdb17ce1e  stan/m3_hier_r1.stan

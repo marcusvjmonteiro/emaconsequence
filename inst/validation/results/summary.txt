@@ -1,0 +1,5 @@
+V1c: 5 of 5 schemes pass (max rel SE(alpha) 0.0054, max rel SE(log delta) 0.0052, max abs cor 0.0034) -> PASS
+V1d (primary, random vs fixed): interval covers C13g in 9 of 9 cells; sign agrees in 9 of 9 -> PASS
+V1d (secondary, jitter/twolag/eventcont vs fixed): covered 24 of 27; sign agrees 27 of 27 (reported, not a gate)
+V1e: 5 of 5 schemes within 0.02 (max abs diff 0.0047) -> PASS
+elapsed: 1.5 min; R 4.6.2; emaconsequence 0.1.0

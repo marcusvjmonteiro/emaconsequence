@@ -1,0 +1,55 @@
+# Validation of emaconsequence 0.1.0 against the source study
+
+Specification: `planejador/E1_especificacao.md` (section 7) in the source repository, branch `planejador`.
+Tolerances were fixed in that file before any planner number was computed. Decision rule (as in C16): a
+failure of V1 or V2 is fixed in code, never by changing a tolerance.
+
+Run date: 2026-12-08. R 4.6.2. Source repository read only for its frozen result files
+(`estudo2/fisher_info_results.csv`, `analitico/out/c13g_cells.csv`, `analitico/out/c15_curves.csv`) and, for
+V1b, its Python oracle `analitico/fim_m3.py`. No Study 2 output or shard branch was read.
+
+| ID | Where | Result |
+|---|---|---|
+| V1a | `tests/testthat/test-v1a-frozen-identity.R` | PASS: 5 vendored files match the sha256 of tag `study2-v1` (and the source files byte for byte when `EMACONSEQUENCE_SOURCE_REPO` is set) |
+| V1b | `tests/testthat/test-v1b-information.R`, fixtures from `make_fixtures_v1b.py` | PASS: information and score equal the Python oracle within 1e-10 on 75 history-point pairs |
+| V1c | `run_validation.R` → `results/V1c.csv` | PASS: max relative difference 0.54% (SE alpha), 0.52% (SE log delta); max abs difference 0.003 (correlation); calibrated T = 61 for both probe schemes, as in the source |
+| V1d | `V1d_selection.R` (cells drawn first) → `run_validation.R` → `results/V1d.csv` | PASS: primary contrast (random vs fixed) covered in 9 of 9 cells, sign agrees in 9 of 9 |
+| V1e | `run_validation.R` → `results/V1e.csv` | PASS: max abs difference 0.005 in predicted Spearman |
+| V2 | `tests/testthat/test-v2-elicitation.R` | PASS: exact round trip; counts, windows, one prompt per stratum, gap means and thinning within 3 MCSE |
+| V3 | `tests/testthat/test-v3-panel.R` | PASS: `simulate_panel_schedule()` returns data frames identical to the frozen `simulate_panel` for the five schemes |
+| V4 | `tests/testthat/test-v4-recovery.R` (needs CmdStan and `EMACONSEQUENCE_RUN_STAN=1`) | PASS: end to end with N = 30, 2 chains, 300 + 300 iterations; every measure returned |
+| V5 | — | Not yet run: calibration of layer 2b against Study 1 arm 2 (registered 0.355) and, after step 22, Study 2 |
+
+## Choices made before computing, recorded here
+
+- **V1d primary contrast.** The specification says "relative SE(alpha) against fixed" without naming the
+  scheme. Fixed in `V1d_selection.R` before computing: the gate is random vs fixed (largest analytic gap and
+  the contrast tested at finite sample in Study 2). The other three schemes are reported as secondary.
+- **V1d cells.** Load tertiles of alpha*kappa/delta_dt over the 81 C13g cells, 3 cells per tertile, seed
+  20261209 (`results/V1d_cells.csv`).
+
+## What the secondary V1d misses mean
+
+3 of 27 secondary intervals miss the C13g value (cells 64 and 4 for eventcont, 43 for twolag), all by less
+than 0.006 in the ratio and with the sign right. The planner's interval is a bootstrap over the planner's own
+histories; it ignores the Monte Carlo error of the C13g estimate, so it is too narrow for this comparison by
+construction. 3 of 27 is what that predicts. No change was made.
+
+## Number of simulated histories (E2, section 5.2 of the specification)
+
+Target: Monte Carlo SE of SE(alpha) at most 2% of its value at the pilot cell. With the default 400
+histories, the bootstrap MCSE at the pilot cell is 0.3% (fixed) to 0.4% (eventcont). Default kept at 400.
+At points where a schedule barely identifies alpha (SE(alpha) several times the pilot value), the MCSE can
+reach about 4%; the comparison table reports `se_alpha_mcse` for every row, and the relative-SE intervals
+carry it.
+
+## Speed
+
+A realistic comparison (3 day schedules, 9 grid points, 400 histories, 200 bootstrap resamples) takes about
+30 s on 2 cores; the design check, 8 s. Target was under 5 min.
+
+## Known environment note
+
+`R CMD check --no-manual` gives one WARNING in the build container only: the container lacks the
+`en_US.UTF-8` locale. No other WARNING or NOTE. Tests: 51 pass, 2 skipped (V4 and the source-repository
+comparison, both need settings).

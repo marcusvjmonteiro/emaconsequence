@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "emaconsequence: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting",
+  author = person("Marcus Vinicius", "Jordão Monteiro"),
+  year = "2026",
+  note = "R package version 0.1.0",
+  url = "https://github.com/marcusvjmonteiro/emaconsequence"
+)

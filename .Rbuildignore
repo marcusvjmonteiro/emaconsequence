@@ -1,0 +1,7 @@
+^\.github$
+^README\.Rmd$
+^CITATION\.cff$
+^\.zenodo\.json$
+^inst/validation/out$
+^tools$
+^\.gitignore$

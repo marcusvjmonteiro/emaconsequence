@@ -1,0 +1,13 @@
+{
+  "title": "emaconsequence: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [{"name": "Jordão Monteiro, Marcus Vinicius"}],
+  "keywords": ["ecological momentary assessment", "experience sampling", "study design",
+               "Fisher information", "learning and forgetting", "process-based therapy"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/marcusvjmonteiro/ema-learning-forgetting-recovery", "relation": "isDerivedFrom",
+     "resource_type": "software"},
+    {"identifier": "10.17605/OSF.IO/SMZTQ", "relation": "isSupplementTo", "scheme": "doi"}
+  ]
+}

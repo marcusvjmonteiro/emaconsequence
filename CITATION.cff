@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "emaconsequence: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting"
+version: 0.1.0
+license: MIT
+type: software
+authors:
+  - family-names: "Jordão Monteiro"
+    given-names: "Marcus Vinicius"
+repository-code: "https://github.com/marcusvjmonteiro/emaconsequence"
+keywords:
+  - ecological momentary assessment
+  - experience sampling
+  - study design
+  - Fisher information
+  - learning and forgetting
+  - process-based therapy

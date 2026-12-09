@@ -1,0 +1,7 @@
+*.Rcheck/
+*.tar.gz
+.Rhistory
+.RData
+inst/doc/
+doc/
+Meta/

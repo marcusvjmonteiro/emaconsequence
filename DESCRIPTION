@@ -1,0 +1,20 @@
+Package: emaconsequence
+Type: Package
+Title: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting
+Version: 0.1.0
+Authors@R: person("Marcus Vinicius", "Jordão Monteiro", role = c("aut", "cre"),
+    email = "marcusvjmonteiro@gmail.com")
+Description: Design planner for ecological momentary assessment (EMA) studies that aim to
+    estimate, for each person, how strongly a consequence changes later behaviour (alpha) and how
+    fast that effect fades (delta) in a Bernoulli-logit model with exponentially decaying traces.
+    Compares prompt schedules by the expected Fisher information of person-level parameters,
+    checks identification, predicts reliability against study length, and runs full Bayesian
+    recovery simulations with the frozen model of the source study.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: stats, graphics
+Suggests: cmdstanr, posterior, shiny, knitr, rmarkdown, testthat (>= 3.0.0), digest, jsonlite
+Additional_repositories: https://stan-dev.r-universe.dev
+Config/testthat/edition: 3
+VignetteBuilder: knitr
