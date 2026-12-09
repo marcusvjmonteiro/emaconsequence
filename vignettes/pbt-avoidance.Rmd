@@ -128,13 +128,14 @@ b
 people (Spearman 0.70) at that combination of values; extend `budgets`, or reconsider whether a
 person-level estimate is the right goal for that process.
 
-This is an approximation that was higher than the observed ranking by 0.03 to 0.09 in the one setting
-(100 people, about 100 prompts each) where it was compared with full Bayesian fits. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
+This is an approximation that was higher than the observed ranking by 0.02 to 0.16 in the two settings
+(100 people, about 100 and about 300 prompts each) where it was compared with full Bayesian fits. Most of
+the gap is fits that fail to converge, which it ignores: it was 0.02 where every fit converged. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
 values from the ranges.
 
 ## What the paper's validation found
 
-These are the results of the one validation cell (100 people, about 100 prompts each), not general rules.
+These are the results of two validation cells (100 people; about 100 and about 300 prompts each), not general rules.
 
 - Random timing (a Poisson process) ranked people on alpha better than fixed times: Spearman 0.45 against
   0.31 (all fits; interval of the difference 0.11 to 0.18). An event-triggered prompt after each
@@ -144,6 +145,12 @@ These are the results of the one validation cell (100 people, about 100 prompts 
   value among the four schemes was 0.46. With about 100 prompts per person, treat person-level alpha as
   shrunk towards the group; the budget layer tells you how many more prompts a target needs.
 - Fixed times and two-lag schedules failed to converge more often (14% and 18% of fits, location rule).
+- With about 300 prompts per person (a second, smaller, exploratory cell: 25 replications per scheme), random
+  timing reached 0.63 and fixed times 0.32 (0.42 among the fits that converged). Random timing still did not
+  reach 0.70; fixed times gained almost nothing from the extra prompts. Only 76% of fixed-time fits converged
+  (location rule), against all of those with random timing.
+- The approximation of the budget layer was close where every fit converged (0.02 above the observed value for
+  random timing at about 300 prompts) and far where many did not (0.16 above for fixed times).
 - The reference numbers are in `system.file("validation", "study2_reference.csv", package = "emaconsequence")`.
 
 ## The whole report in one place

@@ -1,3 +1,8 @@
+* Record R10 (Study 2b integrated, 2026-12-09): a second validation cell (100 people, about 300 prompts, fixed and
+  random; 25 replications each, exploratory) is added to `inst/validation/study2_reference.csv`. The layer 2b
+  note now reports seven comparisons: higher than observed by 0.02 to 0.16 (mean 0.07) when fits that did not
+  converge count as zero, and by 0.02 to 0.06 among converged fits. The gap is mostly non-convergence: 0.02 for
+  random timing (every fit converged), 0.16 for fixed times (76% converged). No correction factor is applied.
 * Record R9 (Study 2 integrated, 2026-12-09): the layer 2b note now reports the offset against the five
   comparisons available (0.03 to 0.09, mean 0.06; 0.02 to 0.04 among converged fits); reference table
   `inst/validation/study2_reference.csv`; vignette section with the findings of the validation cell.

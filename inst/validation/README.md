@@ -78,3 +78,12 @@ Gaps (prediction minus observed): 0.068, 0.034, 0.093, 0.057 (Study 2, all fits)
 Among converged fits: 0.018, 0.029, 0.016, 0.044: mean 0.027. The order of schemes is the same except that the
 prediction ranks eventcont above random and the observation ranks random above eventcont (difference not
 conclusive: -0.012, 95% interval -0.046 to 0.022).
+
+## Study 2b rows (added 2026-12-09, record R10 of the specification)
+
+Two further rows (`T_regular` = 300): `fixed` and `random`, 100 people, 25 replications each, exploratory and
+outside the registration (specification `estudo2/celula2_exploratoria.md` of the source study, tag `study2b-v1`).
+Layer 2b predictions 0.4715 and 0.6444 (1000 simulated persons, seed 20261210; script `planejador/V5_study2b/`).
+Observed Spearman of alpha, all fits: 0.316 (MCSE 0.039) and 0.629 (0.015); among converged fits 0.415 (19 of 25)
+and 0.629 (25 of 25). Gaps: 0.156 and 0.016 (all fits); 0.056 and 0.016 (converged). Across all seven comparisons
+the gap is 0.016 to 0.156 (mean 0.068); across the six converged-fit comparisons, 0.016 to 0.056 (mean 0.030).
