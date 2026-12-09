@@ -59,8 +59,10 @@
 #'   that one).
 #' @details This is an approximation: it treats the population distribution as known, ignores
 #'   non-convergence and the non-normality of the posterior. In the one cell of the source study where it
-#'   was checked against full Bayesian fits (Study 1), it was optimistic by about 0.05 in Spearman. The
-#'   offset is not known elsewhere, and it is printed with every result.
+#'   was checked against full Bayesian fits (100 people, about 100 prompts each; Studies 1 and 2), it was
+#'   higher than the observed Spearman by 0.03 to 0.09 (mean 0.06), or by 0.02 to 0.04 among converged
+#'   fits. The offset is not known elsewhere, and it is printed with every result. The reference numbers
+#'   are in `system.file("validation", "study2_reference.csv", package = "emaconsequence")`.
 #' @examples
 #' \donttest{
 #' p <- m3_elicit(p0 = 0.38, p1 = 0.62, half_life = 1.4, kappa = 0.7)
@@ -97,5 +99,7 @@ prompts_needed <- function(schedule, params, budgets = c(7, 14, 21, 28, 42, 56, 
 }
 
 .calibration_note <- function() paste(
-  "This approximation was optimistic by about 0.05 in Spearman at the one cell where it was checked against a",
-  "full Bayesian fit (Study 1). The offset is not known elsewhere.")
+  "Checked against full Bayesian fits in one cell only (100 people, about 100 prompts each; five comparisons),",
+  "this approximation was higher than the observed Spearman of alpha by 0.03 to 0.09 (mean 0.06) when fits",
+  "that did not converge count as zero, and by 0.02 to 0.04 among converged fits (four comparisons). The",
+  "offset is not known for other numbers of people or prompts, so the curve is an upper guide, not a forecast.")

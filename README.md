@@ -58,7 +58,7 @@ prompts_needed(s$probe, p)  # layer 2b: days for a target reliability (approxima
 |---|---|---|---|
 | 1 | `check_design()` | analytic (expected Fisher information) | seconds |
 | 2 | `compare_schedules()` | analytic | seconds to a few minutes |
-| 2b | `prompts_needed()` | approximate (Laplace; optimistic by about 0.05 at the one cell where it was checked) | minutes |
+| 2b | `prompts_needed()` | approximate (Laplace; higher than observed by 0.03 to 0.09 at the one cell where it was checked) | minutes |
 | 3 | `simulate_recovery()` | simulated (the frozen hierarchical model, CmdStan) | hours |
 
 Reports never use the words "power", "adequate" or "significant". Schedule types without finite-sample

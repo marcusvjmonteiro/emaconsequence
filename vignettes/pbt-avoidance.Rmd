@@ -128,9 +128,23 @@ b
 people (Spearman 0.70) at that combination of values; extend `budgets`, or reconsider whether a
 person-level estimate is the right goal for that process.
 
-This is an approximation that was optimistic by about 0.05 in the one setting where it was compared with
-full Bayesian fits. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
+This is an approximation that was higher than the observed ranking by 0.03 to 0.09 in the one setting
+(100 people, about 100 prompts each) where it was compared with full Bayesian fits. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
 values from the ranges.
+
+## What the paper's validation found
+
+These are the results of the one validation cell (100 people, about 100 prompts each), not general rules.
+
+- Random timing (a Poisson process) ranked people on alpha better than fixed times: Spearman 0.45 against
+  0.31 (all fits; interval of the difference 0.11 to 0.18). An event-triggered prompt after each
+  occurrence did not improve alpha beyond random timing (difference -0.01, interval -0.05 to 0.02); it
+  improved log delta somewhat (exploratory).
+- **No scheme reached the 0.70 registered as adequate for ranking people on alpha.** The highest observed
+  value among the four schemes was 0.46. With about 100 prompts per person, treat person-level alpha as
+  shrunk towards the group; the budget layer tells you how many more prompts a target needs.
+- Fixed times and two-lag schedules failed to converge more often (14% and 18% of fits, location rule).
+- The reference numbers are in `system.file("validation", "study2_reference.csv", package = "emaconsequence")`.
 
 ## The whole report in one place
 

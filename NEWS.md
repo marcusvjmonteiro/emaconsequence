@@ -1,3 +1,6 @@
+* Record R9 (Study 2 integrated, 2026-12-09): the layer 2b note now reports the offset against the five
+  comparisons available (0.03 to 0.09, mean 0.06; 0.02 to 0.04 among converged fits); reference table
+  `inst/validation/study2_reference.csv`; vignette section with the findings of the validation cell.
 # emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
 
 * Record R1: layer 1 and 2 report `practically_unseparable` (|cor(alpha, log delta)| > 0.99 or lag CV < 0.05;

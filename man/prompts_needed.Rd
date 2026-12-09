@@ -30,8 +30,10 @@ An object of class \code{ema_budget} with \code{curve} (one row per point and bu
 \details{
 This is an approximation: it treats the population distribution as known, ignores
   non-convergence and the non-normality of the posterior. In the one cell of the source study where it
-  was checked against full Bayesian fits (Study 1), it was optimistic by about 0.05 in Spearman. The
-  offset is not known elsewhere, and it is printed with every result.
+  was checked against full Bayesian fits (100 people, about 100 prompts each; Studies 1 and 2), it was
+  higher than the observed Spearman by 0.03 to 0.09 (mean 0.06), or by 0.02 to 0.04 among converged
+  fits. The offset is not known elsewhere, and it is printed with every result. The reference numbers
+  are in \code{system.file("validation", "study2_reference.csv", package = "emaconsequence")}.
 }
 \examples{
 \donttest{

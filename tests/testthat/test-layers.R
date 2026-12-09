@@ -23,5 +23,5 @@ test_that("prompts_needed returns a monotone-ish curve", {
   b <- prompts_needed(ema_schedule(14, 5, type = "random"), p, budgets = c(7, 28), n_persons = 60)
   expect_s3_class(b, "ema_budget")
   expect_gt(b$curve$spearman_alpha[2], b$curve$spearman_alpha[1])
-  expect_output(print(b), "optimistic")
+  expect_output(print(b), "higher than the observed")
 })

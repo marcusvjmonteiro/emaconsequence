@@ -65,3 +65,16 @@ the comparison with the source repository), V1b, V2, V3 (now also with the Study
 including the paired arm), V4 and `run_validation.R` were rerun. V1c, V1d and V1e give the same numbers as
 before to the last digit: the paper schedules have `probe_opportunity = 1`, and the planner's copy of the
 event loop is identical to the frozen generator in that case (test `test-audit-fixes.R`).
+
+## study2_reference.csv (added 2026-12-09, record R9 of the specification)
+
+Layer 2b predictions (`prompts_needed()`, Study 2 truth: beta = -0.5, alpha = 1, delta = 0.5 per time unit,
+kappa = 0.7, tau = 0.2 / 0.25 / 0.5, rho = 0; 2000 simulated persons, seed 20261209; script
+`orc/v5_predict.R` of the source study's working directory) against the Spearman correlation of alpha observed in
+the 100 replications per scheme of Study 2 (100 people each; `converged_loc` rule; "all fits" counts a fit
+that did not converge as 0, as registered). The fifth comparison, Study 1 arm 2, was predicted 0.41 by the
+earlier Laplace code of the source study and observed 0.355; it was not recomputed with this package.
+Gaps (prediction minus observed): 0.068, 0.034, 0.093, 0.057 (Study 2, all fits), 0.055 (Study 1): mean 0.061.
+Among converged fits: 0.018, 0.029, 0.016, 0.044: mean 0.027. The order of schemes is the same except that the
+prediction ranks eventcont above random and the observation ranks random above eventcont (difference not
+conclusive: -0.012, 95% interval -0.046 to 0.022).

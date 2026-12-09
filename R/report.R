@@ -240,7 +240,7 @@ plot.ema_budget <- function(x, ...) {
     graphics::lines(k$budget, k$spearman_alpha, col = "grey40")
   }
   graphics::abline(h = x$target, lty = 2, col = "grey60")
-  graphics::mtext("Optimistic by about 0.05 at the one cell where it was checked.", side = 3, line = 0.2, cex = 0.8)
+  graphics::mtext("Higher than observed by 0.03 to 0.09 at the one cell where it was checked.", side = 3, line = 0.2, cex = 0.8)
   invisible(x)
 }
 
