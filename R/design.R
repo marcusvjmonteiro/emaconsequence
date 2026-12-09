@@ -21,7 +21,9 @@
 }
 
 .region_flags <- function(grid, schedule) {
-  ddt <- grid$delta * mean_gap(schedule)
+  # Delta t is the mean interval between answered regular prompts within the day: the scheduled gap divided by
+  # the opportunity (thinning lengthens the interval between choice opportunities).
+  ddt <- grid$delta * mean_gap(schedule) / schedule$opportunity
   b <- .validated_box
   inside <- ddt >= b$delta_dt[1] - 1e-9 & ddt <= b$delta_dt[2] + 1e-9 &
     grid$kappa >= b$kappa[1] - 1e-9 & grid$kappa <= b$kappa[2] + 1e-9 &
