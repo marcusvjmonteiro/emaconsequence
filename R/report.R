@@ -150,6 +150,9 @@ print.ema_comparison <- function(x, ..., .header_ = TRUE, .region_ = TRUE) {
   cat(sprintf("Robust choice (smallest worst-case SE(alpha) relative to the best schedule at each point): %s\n",
               x$robust_choice))
   if (any(!x$table$matched)) cat("UNMATCHED: some schedules could not reach the reference budget; their SEs are at a different budget.\n")
+  if (length(x$no_schedule_identified)) cat(sprintf(
+    "No schedule is identified at grid point(s) %s: left out of the robust choice.\n",
+    paste(x$no_schedule_identified, collapse = ", ")))
   if (any(x$robust$not_identified_points > 0)) cat(sprintf("Not identified at some points (infinite loss there): %s\n",
     paste(x$robust$schedule[x$robust$not_identified_points > 0], collapse = ", ")))
   if (length(unique(x$orderings$ordering)) > 1)
@@ -240,7 +243,7 @@ plot.ema_budget <- function(x, ...) {
     graphics::lines(k$budget, k$spearman_alpha, col = "grey40")
   }
   graphics::abline(h = x$target, lty = 2, col = "grey60")
-  graphics::mtext("Higher than observed by 0.02 to 0.16 at the two cells where it was checked.", side = 3, line = 0.2, cex = 0.8)
+  graphics::mtext("Upper guide, not a forecast: higher than observed by 0.02 to 0.16 at the one parameter point checked.", side = 3, line = 0.2, cex = 0.8)
   invisible(x)
 }
 

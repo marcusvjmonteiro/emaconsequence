@@ -105,9 +105,10 @@ simulate_recovery <- function(schedules, params, N = 100L, R = 20L, chains = 4L,
     budget <- if (is.null(sref$probe_lag)) n_regular(sref) * sref$opportunity else
       mean(vapply(seq_len(200), function(h) nrow(simulate_history(sref, pt$beta, pt$alpha, pt$delta, pt$kappa)),
                   numeric(1)))
-    lapply(schedules, function(s) if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
+    lapply(stats::setNames(names(schedules), names(schedules)), function(nm) { s <- schedules[[nm]]
+      if (match == "answered" && nm != reference && (!is.null(s$probe_lag) || s$opportunity < 1 ||
                                                               n_regular(s) * s$opportunity != budget))
-      .calibrate_n_reg(s, pt, budget, n_hist = 400) else NULL)
+      .calibrate_n_reg(s, pt, budget, n_hist = 400) else NULL })
   })
   unmatched <- names(Filter(function(n) !is.null(n) && !isTRUE(attr(n, "matched")), n_regs))
   if (length(unmatched)) warning(sprintf("Budget not matched for %s.", paste(unmatched, collapse = ", ")), call. = FALSE)

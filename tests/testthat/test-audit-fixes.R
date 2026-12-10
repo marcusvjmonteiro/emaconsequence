@@ -48,10 +48,30 @@ test_that("B3: a schedule not identified at a point has an infinite worst-case l
   x <- compare_schedules(list(fixed = ema_schedule(14, 5), random = ema_schedule(14, 5, type = "random")), p,
                          n_hist = 30, n_boot = 5)
   f <- x$robust[x$robust$schedule == "fixed", ]
-  if (any(is.na(x$table$se_alpha[x$table$schedule == "fixed"]))) {
-    expect_identical(f$worst_case_loss, Inf); expect_gt(f$not_identified_points, 0)
-  }
+  # unconditional (independent check 2026-12-09): at half-life 0.03 h fixed is not identified with this seed
+  expect_true(any(is.na(x$table$se_alpha[x$table$schedule == "fixed"])))
+  expect_identical(f$worst_case_loss, Inf); expect_gt(f$not_identified_points, 0)
+  expect_identical(x$robust_choice, "random")
   expect_equal(nrow(x$robust), 2)
+})
+
+test_that("B3-E1: a point where no schedule is identified is left out, not NaN", {
+  p <- m3_elicit(0.38, 0.62, c(0.03, 3), 0.7)
+  expect_warning(x <- compare_schedules(list(f1 = ema_schedule(14, 5), f2 = ema_schedule(14, 5, type = "jitter")),
+                                        p, n_hist = 60, n_boot = 10, seed = 3), "No schedule is identified")
+  expect_identical(x$no_schedule_identified, 1L)
+  expect_false(any(is.nan(x$robust$worst_case_loss)))
+  expect_identical(x$robust_choice, "f2")                    # f1 loses at both identified points
+  expect_output(print(x), "No schedule is identified")
+})
+
+test_that("B2-E5: the reference schedule keeps its design; probe_opportunity above opportunity warns", {
+  s <- list(ref = ema_schedule(14, 5, probe_lag = 0.25, opportunity = 0.6),
+            st = ema_schedule(14, 5, type = "stratified", opportunity = 0.6))
+  y <- suppressWarnings(compare_schedules(s, m3_elicit(0.38, 0.62, 2, 0.7), reference = "ref", n_hist = 30,
+                                          n_boot = 5, grid_n = 1, seed = 1))
+  expect_identical(y$table$n_regular[y$table$schedule == "ref"], 70L)
+  expect_warning(ema_schedule(14, 5, probe_lag = 0.25, opportunity = 0.3, probe_opportunity = 1), "above opportunity")
 })
 
 test_that("I10: a history without any answered prompt carries zero information", {

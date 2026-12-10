@@ -147,7 +147,8 @@ check_design <- function(schedules, params, n_hist = 200L, grid_n = 3L, seed = 1
 #'   SE(log delta) > 0.5; use `halflife_factor`), the alpha-log delta correlation, W, CV, relative SE of alpha
 #'   with a bootstrap interval, each schedule's own load index and region check, and the `extrapolation`
 #'   flag), `robust` (worst-case loss per schedule over the grid, with the number of points where it is not
-#'   identified or not matched), and the robust choice.
+#'   identified or not matched), `no_schedule_identified` (grid points where no schedule is identified; left
+#'   out of the robust choice, with a warning), and the robust choice (NA if no point can rank schedules).
 #' @details The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that
 #'   point), over all grid points, is smallest (minimax relative loss). A schedule that is not identified at a
 #'   point has an infinite loss there. With `match = "answered"` a schedule is shortened or lengthened (days,
@@ -183,7 +184,8 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
                   numeric(1)))
     for (nm in names(schedules)) {
       s <- schedules[[nm]]
-      n_reg <- if (match == "answered" && (!is.null(s$probe_lag) || s$opportunity < 1 ||
+      # the reference keeps the design as written (independent check 2026-12-09, B2-E5)
+      n_reg <- if (match == "answered" && nm != reference && (!is.null(s$probe_lag) || s$opportunity < 1 ||
                                            n_regular(s) * s$opportunity != budget))
         .calibrate_n_reg(s, pt, budget) else NULL
       matched <- match == "regular" || is.null(n_reg) || isTRUE(attr(n_reg, "matched"))
@@ -239,21 +241,31 @@ compare_schedules <- function(schedules, params, reference = NULL, match = c("an
   # a schedule that is not identified at a point (SE NA) loses infinitely there; NA rows are never dropped
   # from the worst case (audit 2026-12-09, B3)
   se_inf <- ifelse(is.finite(tab$se_alpha), tab$se_alpha, Inf)
-  tab$loss_vs_best <- stats::ave(se_inf, tab$point, FUN = function(x) x / min(x))
-  wc <- tapply(tab$loss_vs_best, tab$schedule, max)
+  # a point where no schedule is identified cannot rank schedules: its loss is NA and it is left out of the
+  # worst case, reported in `no_schedule_identified` and warned about (independent check 2026-12-09, B3-E1:
+  # Inf / Inf gave NaN for every schedule and the robust choice fell to the first one listed)
+  tab$loss_vs_best <- stats::ave(se_inf, tab$point, FUN = function(x)
+    if (all(!is.finite(x))) rep(NA_real_, length(x)) else x / min(x))
+  none_pts <- sort(unique(tab$point[is.na(tab$loss_vs_best)]))
+  wc <- tapply(tab$loss_vs_best, tab$schedule, function(v) if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE))
   robust <- data.frame(schedule = names(wc), worst_case_loss = unname(wc),
                        not_identified_points = unname(tapply(!is.finite(tab$se_alpha), tab$schedule, sum)[names(wc)]),
                        unmatched_points = unname(tapply(!tab$matched, tab$schedule, sum)[names(wc)]),
                        stringsAsFactors = FALSE)
-  robust <- robust[order(robust$worst_case_loss), ]
+  robust <- robust[order(robust$worst_case_loss, na.last = TRUE), ]
   rownames(robust) <- NULL
   if (any(!tab$matched)) warning(sprintf(paste(
     "Budget not matched for %s: the schedule cannot reach the reference's expected answered prompts.",
     "Its SEs are at a different budget; see $table$matched."),
     paste(unique(tab$schedule[!tab$matched]), collapse = ", ")), call. = FALSE)
+  if (length(none_pts)) warning(sprintf(paste(
+    "No schedule is identified at grid point(s) %s; those points are left out of the robust choice.",
+    "Narrow the range or change the schedules there."), paste(none_pts, collapse = ", ")), call. = FALSE)
   orderings <- tapply(seq_len(nrow(tab)), tab$point, function(k)
     paste(tab$schedule[k][order(se_inf[k])], collapse = " < "))
-  structure(list(table = tab, robust = robust, robust_choice = robust$schedule[1],
+  structure(list(table = tab, robust = robust,
+                 robust_choice = if (all(is.na(robust$worst_case_loss))) NA_character_ else robust$schedule[1],
+                 no_schedule_identified = none_pts,
                  orderings = data.frame(point = as.integer(names(orderings)), ordering = unname(orderings)),
                  grid = grid, region = region, params = params,
                  schedules = schedules, reference = reference, match = match, n_hist = n_hist, n_boot = n_boot,

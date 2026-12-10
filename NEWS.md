@@ -1,12 +1,19 @@
+# emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
+
+* Independent check (2026-12-09): a grid point where no schedule is identified is left out of the robust choice,
+  with a warning and `$no_schedule_identified` (it gave NaN for every schedule and the robust choice fell to the
+  first one listed); the reference schedule is no longer recalibrated against its own budget; a warning when
+  `probe_opportunity` exceeds `opportunity`; B3 test made unconditional; the layer 2b note, its plot and the
+  vignette say that the calibration comes from one parameter point without night gap or missed prompts and that
+  the curve is an upper guide; README and vignette wording (opportunity, labels, thresholds) aligned with R1-R2.
 * Record R10 (Study 2b integrated, 2026-12-09): a second validation cell (100 people, about 300 prompts, fixed and
   random; 25 replications each, exploratory) is added to `inst/validation/study2_reference.csv`. The layer 2b
   note now reports seven comparisons: higher than observed by 0.02 to 0.16 (mean 0.07) when fits that did not
   converge count as zero, and by 0.02 to 0.06 among converged fits. The gap is mostly non-convergence: 0.02 for
   random timing (every fit converged), 0.16 for fixed times (76% converged). No correction factor is applied.
-* Record R9 (Study 2 integrated, 2026-12-09): the layer 2b note now reports the offset against the five
+* Record R9 (Study 2 integrated, 2026-12-09; superseded by R10): the layer 2b note reported the offset against the five
   comparisons available (0.03 to 0.09, mean 0.06; 0.02 to 0.04 among converged fits); reference table
   `inst/validation/study2_reference.csv`; vignette section with the findings of the validation cell.
-# emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
 
 * Record R1: layer 1 and 2 report `practically_unseparable` (|cor(alpha, log delta)| > 0.99 or lag CV < 0.05;
   thresholds chosen after the pilot-cell results were seen); the exact test is kept; no infinite loss in the

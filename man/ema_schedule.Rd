@@ -27,7 +27,9 @@ ema_schedule(days, prompts_per_day, window = c(9, 21), type = "fixed", probe_lag
   choice situation. Implemented by independent thinning of regular prompts.}
 \item{probe_opportunity}{Probability in (0, 1] that an event-triggered prompt is answered and finds the
   person in the choice situation (default: the same as \code{opportunity}). A thinned probe does not happen and
-  carries no choice. Set it to 1 to reproduce the source study, where every probe was answered.}
+  carries no choice. Set it to 1 to reproduce the source study, where every probe was answered (a warning is
+  given when it exceeds \code{opportunity}). It is fixed when the schedule is made: changing \code{opportunity} in the
+  object afterwards does not change it; build a new schedule instead.}
 \item{times}{For \code{type = "custom"}: prompt times in hours from the start of the study (clock time).}
 \item{label}{Optional name shown in reports.}
 }

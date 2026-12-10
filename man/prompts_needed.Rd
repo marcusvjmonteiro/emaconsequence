@@ -33,8 +33,10 @@ This is an approximation: it treats the population distribution as known, ignore
   was checked against full Bayesian fits (100 people, about 100 and about 300 prompts each; seven
   comparisons), it was higher than the observed Spearman by 0.02 to 0.16 (mean 0.07) when fits that
   did not converge count as zero, and by 0.02 to 0.06 (mean 0.03) among converged fits. The gap was
-  smallest (0.02) where every fit converged. The offset is not known for other numbers of people, and
-  it is printed with every result. The reference numbers
+  smallest (0.02) where every fit converged. Both cells share one parameter point, with no night gap and
+  every prompt answered; the offset is not known for other parameter values, day schedules, missed
+  prompts or other numbers of people. The curve is an upper guide, not a forecast; this note is printed
+  with every result. The reference numbers
   are in \code{system.file("validation", "study2_reference.csv", package = "emaconsequence")}.
 }
 \examples{

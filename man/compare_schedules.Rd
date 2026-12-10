@@ -33,7 +33,8 @@ An object of class \code{ema_comparison} with data frames \code{table} (one row 
   SE(log delta) > 0.5; use \code{halflife_factor}), the alpha-log delta correlation, W, CV, relative SE of alpha
   with a bootstrap interval, each schedule's own load index and region check, and the \code{extrapolation}
   flag), \code{robust} (worst-case loss per schedule over the grid, with the number of points where it is not
-  identified or not matched), and the robust choice.
+  identified or not matched), \code{no_schedule_identified} (grid points where no schedule is identified; left
+  out of the robust choice, with a warning), and the robust choice (NA if no point can rank schedules).
 }
 \details{
 The robust choice is the schedule whose largest ratio SE(alpha) / (smallest SE(alpha) at that

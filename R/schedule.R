@@ -23,7 +23,9 @@
 #'   choice situation. Implemented by independent thinning of regular prompts.
 #' @param probe_opportunity Probability in (0, 1] that an event-triggered prompt is answered and finds the
 #'   person in the choice situation (default: the same as `opportunity`). A thinned probe does not happen and
-#'   carries no choice. Set it to 1 to reproduce the source study, where every probe was answered.
+#'   carries no choice. Set it to 1 to reproduce the source study, where every probe was answered (a warning is
+#'   given when it exceeds `opportunity`). It is fixed when the schedule is made: changing `opportunity` in the
+#'   object afterwards does not change it; build a new schedule instead.
 #' @param times For `type = "custom"`: prompt times in hours from the start of the study (clock time).
 #' @param label Optional name shown in reports.
 #' @details Event-triggered prompts are scheduled by the event loop of the source study's generator (a
@@ -47,6 +49,10 @@ ema_schedule <- function(days, prompts_per_day, window = c(9, 21), type = "fixed
   if (!is.numeric(probe_opportunity) || length(probe_opportunity) != 1 || probe_opportunity <= 0 ||
       probe_opportunity > 1)
     stop("`probe_opportunity` must be one number in (0, 1]", call. = FALSE)
+  if (!is.null(probe_lag) && probe_opportunity > opportunity)
+    warning(sprintf(paste("probe_opportunity (%g) is above opportunity (%g): event-triggered prompts are assumed",
+                          "to be answered more often than regular ones, which favours the probe design."),
+                    probe_opportunity, opportunity), call. = FALSE)
   if (!is.null(probe_lag) && (!is.numeric(probe_lag) || length(probe_lag) != 1 || probe_lag <= 0))
     stop("`probe_lag` must be NULL or one positive number of hours", call. = FALSE)
   if (type == "custom") {

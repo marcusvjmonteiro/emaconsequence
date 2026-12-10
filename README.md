@@ -5,8 +5,10 @@ consequence changes later behaviour and how fast that effect fades.
 
 The package answers questions that a sample-size calculator does not: given a fixed burden of prompts, which
 **prompt schedule** (fixed times, stratified-random, fully random, an extra prompt shortly after the
-behaviour) gives the most precise person-level estimates, whether the design can separate effect size from
-decay at all, and how long the study must run for a target reliability.
+behaviour) is expected to give the most precise person-level estimates, whether the design can separate effect
+size from decay at all, and an approximate (optimistic) guide to how long the study must run for a target
+reliability. The numbers are expectations under the model, not guarantees; check the final design with
+`simulate_recovery()`.
 
 The model is a Bernoulli-logit model with exponentially decaying traces of past consequences:
 
@@ -39,11 +41,12 @@ p <- m3_elicit(
   kappa = 0.7                # share of avoidance episodes followed by relief
 )
 
-# 2. Candidate schedules at the same burden.
+# 2. Candidate schedules. `opportunity`: share of prompts that are answered AND find the person in the
+#    situation (here 60%). Layer 1 shows each design as written; layer 2 equalises the answered prompts.
 s <- list(
-  fixed      = ema_schedule(14, 5, type = "fixed"),
-  stratified = ema_schedule(14, 5, type = "stratified"),
-  probe      = ema_schedule(14, 5, type = "stratified", probe_lag = 0.25)
+  fixed      = ema_schedule(14, 5, type = "fixed", opportunity = 0.6),
+  stratified = ema_schedule(14, 5, type = "stratified", opportunity = 0.6),
+  probe      = ema_schedule(14, 5, type = "stratified", probe_lag = 0.25, opportunity = 0.6)
 )
 
 check_design(s, p)          # layer 1: identification, counts, ceiling, region of validation
@@ -58,11 +61,14 @@ prompts_needed(s$probe, p)  # layer 2b: days for a target reliability (approxima
 |---|---|---|---|
 | 1 | `check_design()` | analytic (expected Fisher information) | seconds |
 | 2 | `compare_schedules()` | analytic | seconds to a few minutes |
-| 2b | `prompts_needed()` | approximate (Laplace; higher than observed by 0.02 to 0.16 at the two cells where it was checked) | minutes |
+| 2b | `prompts_needed()` | approximate (Laplace; an upper guide, not a forecast: higher than observed by 0.02 to 0.16 at the one parameter point checked, with no night gap and every prompt answered) | minutes |
 | 3 | `simulate_recovery()` | simulated (the frozen hierarchical model, CmdStan) | hours |
 
-Reports never use the words "power", "adequate" or "significant". Schedule types without finite-sample
-evidence (stratified, custom) are labelled as such in every report.
+Reports never use the words "power", "adequate" or "significant". Every report labels numbers at two levels:
+"extrapolation" (a dagger on the row) when the parameter point is outside the validated box or the schedule type
+has no finite-sample evidence (stratified, custom, random with an event-triggered prompt, day jitter); and "not
+covered by the paper's checks" when the design has a day structure (night gap) or missed prompts
+(`opportunity` or `probe_opportunity` below 1), which is true of almost every real EMA design.
 
 ## Validation
 

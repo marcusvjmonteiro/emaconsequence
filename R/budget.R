@@ -62,8 +62,10 @@
 #'   was checked against full Bayesian fits (100 people, about 100 and about 300 prompts each; seven
 #'   comparisons), it was higher than the observed Spearman by 0.02 to 0.16 (mean 0.07) when fits that
 #'   did not converge count as zero, and by 0.02 to 0.06 (mean 0.03) among converged fits. The gap was
-#'   smallest (0.02) where every fit converged. The offset is not known for other numbers of people, and
-#'   it is printed with every result. The reference numbers
+#'   smallest (0.02) where every fit converged. Both cells share one parameter point, with no night gap and
+#'   every prompt answered; the offset is not known for other parameter values, day schedules, missed
+#'   prompts or other numbers of people. The curve is an upper guide, not a forecast; this note is printed
+#'   with every result. The reference numbers
 #'   are in `system.file("validation", "study2_reference.csv", package = "emaconsequence")`.
 #' @examples
 #' \donttest{
@@ -105,5 +107,7 @@ prompts_needed <- function(schedule, params, budgets = c(7, 14, 21, 28, 42, 56, 
   "seven comparisons), this approximation was higher than the observed Spearman of alpha by 0.02 to 0.16",
   "(mean 0.07) when fits that did not converge count as zero, and by 0.02 to 0.06 among converged fits (six",
   "comparisons). Most of the gap is fits that fail to converge, which it ignores; it was smallest where",
-  "every fit converged. The offset is not known for other numbers of people, so the curve is an upper",
+  "every fit converged. Both cells share one parameter point (beta -0.5, alpha 1, delta * gap 0.5, kappa 0.7)",
+  "with no night gap and every prompt answered; the offset is not known for other parameter values,",
+  "schedules with a day structure, missed prompts, or other numbers of people, so the curve is an upper",
   "guide, not a forecast.")

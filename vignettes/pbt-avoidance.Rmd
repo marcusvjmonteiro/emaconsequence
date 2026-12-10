@@ -22,13 +22,14 @@ likely the next time. Two person-level questions follow, and they call for diffe
   next day?
 
 An EMA study can estimate both for each person, if the prompts are placed so that the data can tell them
-apart. This vignette compares three schedules at the same burden.
+apart. This vignette compares three schedules at the same number of answered prompts.
 
 ## The model, in process terms first
 
 At each prompt the EMA item asks: *"Since the last prompt, were you in a distressing situation? If yes, what
-did you do, and did you feel relief?"* The prompt is a choice opportunity only when the situation occurred;
-the share of prompts that are opportunities is `opportunity`.
+did you do, and did you feel relief?"* The prompt is a choice opportunity only when it is answered **and** the
+situation occurred; the share of scheduled prompts that are both is `opportunity`. It combines compliance
+(say 80% answered) with how often the situation happens between prompts (say 75%): 0.8 × 0.75 = 0.6.
 
 In model terms (model M3 of the source study): the log-odds of avoiding at a prompt is a baseline `beta` plus,
 for each earlier episode of avoidance followed by relief, a jump `alpha` that decays at rate `delta`. The
@@ -82,8 +83,12 @@ earlier**: the columns `regular` and `days` of the comparison show by how much.
 * **load index**: alpha * kappa / (delta * gap), a rough summary of how much relief accumulates between
   prompts. It is reported, never used to choose a schedule.
 * **W and CV**: the two reasons a schedule is precise. W is how much the prompts are exposed to recent
-  reliefs; CV is how varied the delays between relief and prompt are. α and δ can be told apart only when
-  the delays vary (CV above 0).
+  reliefs; CV is how varied the delays between relief and prompt are. α and δ cannot be told apart when the
+  delays do not vary (CV near 0); a CV above 0 is necessary but not sufficient, so always look at `cor`
+  (the correlation of the two estimates; near ±1 means they are not separable in practice).
+* **se_alpha_tau**: the expected standard error of a person's alpha divided by the between-person SD of alpha.
+* **Spearman**: the rank correlation between people's true and estimated alpha; 0.70 is the threshold used in
+  the source study's registration.
 
 ## Layer 1: can the design answer the question at all?
 
@@ -108,9 +113,15 @@ plot(cmp)
 
 Read the table in this order. First, the column `se_alpha_tau`: the expected standard error of a person's
 alpha divided by how much alpha varies between people. Values near or above 1 mean that, with this design,
-two people with typical but different strengths of relief cannot be told apart; only values well below 1
-(for example under 0.5) let the study rank people on alpha. If every schedule is above 1, no schedule
-choice will rescue the study at this length: it needs more days or more opportunities (layer 2b). Second,
+two people with typical but different strengths of relief cannot be told apart. Values well below 1 are
+needed to rank people on alpha; whether they are enough is a question for layer 2b and, for the final design,
+layer 3. If every schedule is above 1, no schedule choice will rescue the study at this length: it needs more
+days or more opportunities (layer 2b).
+
+**In this example every schedule is above 1** (`se_alpha_tau` from about 3 to 6 even for the best one): the
+robust choice is the best of three designs, none of which lets this study rank people on alpha in 14 days. All
+three rows also carry the "not covered" note (night gap, missed prompts): the comparison is computed with the
+same model, but no check of the paper included these features. Second,
 the robust choice: the schedule whose worst loss against the best
 schedule, over every combination of the ranges given above, is smallest. Third, whether the ordering of
 schedules changes across the ranges (`cmp$orderings`): if it does, the choice depends on values we do not
@@ -128,10 +139,12 @@ b
 people (Spearman 0.70) at that combination of values; extend `budgets`, or reconsider whether a
 person-level estimate is the right goal for that process.
 
-This is an approximation that was higher than the observed ranking by 0.02 to 0.16 in the two settings
-(100 people, about 100 and about 300 prompts each) where it was compared with full Bayesian fits. Most of
-the gap is fits that fail to converge, which it ignores: it was 0.02 where every fit converged. Before committing to a design, check the chosen one with `simulate_recovery()` at a few
-values from the ranges.
+The curve is an **upper guide, not a forecast**. It was higher than the observed ranking by 0.02 to 0.16 in
+the two settings where it was compared with full Bayesian fits (100 people, about 100 and about 300 prompts
+each), and by 0.02 to 0.06 when only fits that converged are counted: most of the gap is fits that fail to
+converge, which it ignores. Both settings used one parameter point, with no night gap and every prompt
+answered, so the gap for a design like the one above is not known. Before committing to a design, check the
+chosen one with `simulate_recovery()` at a few values from the ranges.
 
 ## What the paper's validation found
 
@@ -141,7 +154,7 @@ These are the results of two validation cells (100 people; about 100 and about 3
   0.31 (all fits; interval of the difference 0.11 to 0.18). An event-triggered prompt after each
   occurrence did not improve alpha beyond random timing (difference -0.01, interval -0.05 to 0.02); it
   improved log delta somewhat (exploratory).
-- **No scheme reached the 0.70 registered as adequate for ranking people on alpha.** The highest observed
+- **No scheme reached the registered threshold of 0.70 for ranking people on alpha.** The highest observed
   value among the four schemes was 0.46. With about 100 prompts per person, treat person-level alpha as
   shrunk towards the group; the budget layer tells you how many more prompts a target needs.
 - Fixed times and two-lag schedules failed to converge more often (14% and 18% of fits, location rule).
@@ -155,7 +168,7 @@ These are the results of two validation cells (100 people; about 100 and about 3
 
 ## The whole report in one place
 
-`ema_report()` prints the three results in the order a reader needs them: assumptions, counts,
+`ema_report()` prints the three results (layers 1, 2 and 2b) in the order a reader needs them: assumptions, counts,
 identification and ceiling, comparison, budget, and the validation status.
 
 ```{r, eval = FALSE}
@@ -166,4 +179,6 @@ ema_report(ck, cmp, b)
 
 The model assumes one target behaviour, one kind of consequence, an exponential decay, and no saturation.
 Missed prompts are treated as "no choice opportunity"; avoidance that happened but was not reported is outside
-the model. The report flags parameter values outside the region where the calculus was validated.
+the model. The report flags parameter values and schedule types outside what the paper validated
+("extrapolation"), and designs with features no check of the paper covered ("not covered": night gap, missed
+prompts); layer 3 is the remedy for both.
