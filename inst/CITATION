@@ -4,5 +4,6 @@ bibentry(
   author = person("Marcus Vinicius", "Jordão Monteiro"),
   year = "2026",
   note = "R package version 0.1.0",
-  url = "https://github.com/marcusvjmonteiro/emaconsequence"
+  url = "https://github.com/marcusvjmonteiro/emaconsequence",
+  doi = "10.5281/zenodo.25028518"
 )

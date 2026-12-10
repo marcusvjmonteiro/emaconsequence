@@ -2,6 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "emaconsequence: Plan EMA Schedules for Estimating Person-Level Learning and Forgetting"
 version: 0.1.0
+doi: 10.5281/zenodo.25028518
+date-released: 2026-12-10
 license: MIT
 type: software
 authors:

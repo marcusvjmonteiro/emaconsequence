@@ -1,5 +1,7 @@
 # emaconsequence
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25028518.svg)](https://doi.org/10.5281/zenodo.25028518)
+
 Plan an experience sampling (EMA) study whose goal is to estimate, **for each person**, how strongly a
 consequence changes later behaviour and how fast that effect fades.
 
@@ -81,7 +83,9 @@ source curves within 0.02 (V1e); simulated panels are identical to the source ge
 
 ## Citation
 
-See `citation("emaconsequence")` and `CITATION.cff`.
+See `citation("emaconsequence")` and `CITATION.cff`. Cite the concept DOI
+[10.5281/zenodo.25028518](https://doi.org/10.5281/zenodo.25028518) for the software in general, or the version DOI
+[10.5281/zenodo.25028519](https://doi.org/10.5281/zenodo.25028519) for exactly v0.1.0.
 
 ## Licence
 
