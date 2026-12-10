@@ -1,5 +1,6 @@
 # emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
 
+* Documentation regenerated with roxygen2 (M12); `NAMESPACE` and `man/` now carry the roxygen2 header (same exports and Rd files as before).
 * Independent check (2026-12-09): a grid point where no schedule is identified is left out of the robust choice,
   with a warning and `$no_schedule_identified` (it gave NaN for every schedule and the robust choice fell to the
   first one listed); the reference schedule is no longer recalibrated against its own budget; a warning when
