@@ -1,4 +1,4 @@
-# emaconsequence 0.1.0.9000 (audit corrections, 2026-12-09)
+# emaconsequence 0.1.0 (2026-12-09)
 
 * Documentation regenerated with roxygen2 (M12); `NAMESPACE` and `man/` now carry the roxygen2 header (same exports and Rd files as before).
 * Independent check (2026-12-09): a grid point where no schedule is identified is left out of the robust choice,
